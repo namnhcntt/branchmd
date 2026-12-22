@@ -56,7 +56,7 @@ details > div button { text-align: left; }
 #popover > div span { flex: 1; }
 #popover button { border-color: var(--orca-border, #ccc); }
 @keyframes pop { from { opacity: 0; scale: 0.96; } }
-#menu, #popover, #help, #drop-label, details > div { animation: pop 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
+#menu, #popover, #help, details > div { animation: pop 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
 #stage { transition: background-color 0.24s ease-out; }
 button, summary { transition: background-color 0.12s ease-out, border-color 0.12s ease-out; }
-@media (prefers-reduced-motion: reduce) { #menu, #popover, #help, #drop-label, details > div { animation: none; } #stage, button, summary, #toast { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #menu, #popover, #help, details > div { animation: none; } #stage, button, summary, #toast { transition: none; } }

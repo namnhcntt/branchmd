@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "markmap",
   "name": "Markmap Mind Map",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Edit Markdown and an interactive mind map side by side, two-way, with one-sided or balanced two-sided layout. Unofficial, community plugin.",
   "license": "MIT",
   "repository": "https://github.com/namnhcntt/orca-markmap",
