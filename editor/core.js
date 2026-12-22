@@ -21302,16 +21302,16 @@ function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth 
     onFold();
   let res = text2.slice(0, folds[0]);
   for (let i2 = 0; i2 < folds.length; ++i2) {
-    const fold = folds[i2];
+    const fold2 = folds[i2];
     const end2 = folds[i2 + 1] || text2.length;
-    if (fold === 0)
+    if (fold2 === 0)
       res = `
 ${indent}${text2.slice(0, end2)}`;
     else {
-      if (mode === FOLD_QUOTED && escapedFolds[fold])
-        res += `${text2[fold]}\\`;
+      if (mode === FOLD_QUOTED && escapedFolds[fold2])
+        res += `${text2[fold2]}\\`;
       res += `
-${indent}${text2.slice(fold + 1, end2)}`;
+${indent}${text2.slice(fold2 + 1, end2)}`;
     }
   }
   return res;
@@ -24486,8 +24486,8 @@ function doubleQuotedValue(source, onError) {
     if (ch === "\r" && source[i + 1] === "\n")
       continue;
     if (ch === "\n") {
-      const { fold, offset } = foldNewline(source, i);
-      res += fold;
+      const { fold: fold2, offset } = foldNewline(source, i);
+      res += fold2;
       i = offset;
     } else if (ch === "\\") {
       let next = source[++i];
@@ -24527,19 +24527,19 @@ function doubleQuotedValue(source, onError) {
   return res;
 }
 function foldNewline(source, offset) {
-  let fold = "";
+  let fold2 = "";
   let ch = source[offset + 1];
   while (ch === " " || ch === "	" || ch === "\n" || ch === "\r") {
     if (ch === "\r" && source[offset + 2] !== "\n")
       break;
     if (ch === "\n")
-      fold += "\n";
+      fold2 += "\n";
     offset += 1;
     ch = source[offset + 1];
   }
-  if (!fold)
-    fold = " ";
-  return { fold, offset };
+  if (!fold2)
+    fold2 = " ";
+  return { fold: fold2, offset };
 }
 var escapeCodes = {
   "0": "\0",
@@ -27917,23 +27917,28 @@ function readOptions(frontmatter) {
 
 // src/core/keys.ts
 var SHORTCUTS = [
+  ["Arrows", "Select"],
+  ["Any character", "Retype the title (Enter saves, Esc restores)"],
+  ["Space / F2 / double-click", "Edit the title"],
   ["Ctrl/Cmd+Enter, Insert, Tab", "Add child"],
   ["Enter / Shift+Enter", "Add sibling below / above"],
   ["Ctrl/Cmd+Shift+Enter or Insert", "Add parent"],
-  ["F2 / double-click", "Rename (Enter saves, Esc cancels)"],
   ["Delete / Backspace", "Delete node and subtree"],
-  ["Arrows", "Select"],
+  ["Ctrl/Cmd+T", "Note (Ctrl/Cmd+Enter saves, Esc cancels)"],
+  ["Ctrl/Cmd+Shift+K or Ctrl+Alt+C", "Callout"],
+  ["Shift+F10, Menu key, Ctrl/Cmd+. or Ctrl/Cmd+Shift+M", "Node menu (arrows, Enter, Esc)"],
+  ["Ctrl/Cmd+F", "Search (Enter / Shift+Enter: next / previous, Esc: close)"],
   ["Alt+↑ / Alt+↓", "Move up / down"],
   ["Alt+← / Alt+→", "Outdent / indent (mirrored on the left side)"],
-  ["Ctrl/Cmd+/ or Space", "Fold / unfold"],
+  ["Ctrl/Cmd+/", "Fold / unfold"],
   ["Alt+Shift+0, Alt+Shift+1…5", "Fold to level 1, expand to level 1…5"],
   ["Ctrl/Cmd+Shift+1…5", "Toggle priority 1️⃣…5️⃣"],
-  ["X", "Toggle checkbox"],
-  ["Right-click", "Numbering, flags, icons, merge"],
-  ["Drag a node", "Re-parent or reorder"],
-  ["Alt+drag onto a node", "Merge into it"],
+  ["Ctrl/Cmd+Shift+X", "Toggle checkbox"],
+  ["Right-click", "Node menu"],
+  ["Drag / Alt+drag", "Move / merge"],
   ["Ctrl/Cmd+Z, +Shift+Z, Ctrl+Y", "Undo / redo"],
-  ["Ctrl/Cmd+0 or F, Ctrl/Cmd+= / −", "Fit, zoom"]
+  ["Ctrl/Cmd+0, Ctrl/Cmd+= / −", "Fit, zoom"],
+  ["F1 or Ctrl/Cmd+Shift+/", "This help"]
 ];
 function keyAction(event, left = false) {
   const mod = event.ctrlKey || event.metaKey;
@@ -27943,12 +27948,19 @@ function keyAction(event, left = false) {
     return digit !== void 0 && Number(digit) <= 5 ? `level-${Math.max(1, Number(digit))}` : void 0;
   }
   if (mod) {
-    if (altKey) return void 0;
+    if (altKey) return event.ctrlKey && code2 === "KeyC" ? "callout" : void 0;
     if (key === "Enter" || key === "Insert") return shiftKey ? "parent" : key === "Enter" ? "child" : void 0;
     if (shiftKey && digit !== void 0 && Number(digit) >= 1 && Number(digit) <= 5) return `priority-${digit}`;
+    const letter = /^Key([A-Z])$/.exec(code2)?.[1]?.toLowerCase() ?? key.toLowerCase();
     if (key.toLowerCase() === "z") return shiftKey ? "redo" : "undo";
     if (key.toLowerCase() === "y") return "redo";
-    if (key === "/" || code2 === "Slash") return "fold";
+    if (key === "/" || code2 === "Slash") return shiftKey ? "help" : "fold";
+    if (shiftKey && letter === "k") return "callout";
+    if (shiftKey && letter === "m") return "menu";
+    if (shiftKey && letter === "x") return "check";
+    if (!shiftKey && letter === "t") return "note";
+    if (!shiftKey && letter === "f") return "search";
+    if (!shiftKey && key === ".") return "menu";
     if (digit === "0" && !shiftKey) return "fit";
     if (key === "=" || key === "+") return "zoom-in";
     if (key === "-") return "zoom-out";
@@ -27964,20 +27976,18 @@ function keyAction(event, left = false) {
   if (key.startsWith("Arrow")) return `nav-${key}`;
   if (key === "Enter") return shiftKey ? "sibling-above" : "sibling";
   if (key === "Tab") return shiftKey ? void 0 : "child";
-  return {
+  if (key === "F10") return shiftKey ? "menu" : void 0;
+  const named = {
     Insert: "child",
     F2: "rename",
+    F1: "help",
+    ContextMenu: "menu",
     Delete: "delete",
     Backspace: "delete",
-    " ": "fold",
-    Escape: "escape",
-    x: "check",
-    f: "fit",
-    "?": "help",
-    "+": "zoom-in",
-    "=": "zoom-in",
-    "-": "zoom-out"
+    " ": "edit",
+    Escape: "escape"
   }[key];
+  return named ?? ([...key].length === 1 ? "type" : void 0);
 }
 var depth = (p) => p.parent ? depth(p.parent) + 1 : 0;
 function navigate(placed, selected, key) {
@@ -28002,6 +28012,14 @@ function foldToLevel(root, level) {
 function dropMode(at, alt, centre) {
   if (alt) return "merge";
   return centre ? "child" : at < 0.28 ? "before" : at > 0.72 ? "after" : "child";
+}
+
+// src/core/search.ts
+var fold = (text2) => text2.normalize("NFC").toLocaleLowerCase();
+function searchNodes(doc, query) {
+  const wanted = fold(query);
+  if (!wanted.trim()) return [];
+  return [...doc.nodes.values()].filter((node) => node.type !== "root" && [node.text, noteText(doc, node), ...node.callouts.flatMap((c) => [c.header, c.text])].some((text2) => fold(text2).includes(wanted))).map((node) => node.id);
 }
 export {
   BRANCH_COLORS,
@@ -28051,6 +28069,7 @@ export {
   readOptions,
   remove,
   rename,
+  searchNodes,
   setCallout,
   setColor,
   setFlag,

@@ -10,23 +10,28 @@ export interface KeyInput {
 }
 
 export const SHORTCUTS: [string, string][] = [
+  ['Arrows', 'Select'],
+  ['Any character', 'Retype the title (Enter saves, Esc restores)'],
+  ['Space / F2 / double-click', 'Edit the title'],
   ['Ctrl/Cmd+Enter, Insert, Tab', 'Add child'],
   ['Enter / Shift+Enter', 'Add sibling below / above'],
   ['Ctrl/Cmd+Shift+Enter or Insert', 'Add parent'],
-  ['F2 / double-click', 'Rename (Enter saves, Esc cancels)'],
   ['Delete / Backspace', 'Delete node and subtree'],
-  ['Arrows', 'Select'],
+  ['Ctrl/Cmd+T', 'Note (Ctrl/Cmd+Enter saves, Esc cancels)'],
+  ['Ctrl/Cmd+Shift+K or Ctrl+Alt+C', 'Callout'],
+  ['Shift+F10, Menu key, Ctrl/Cmd+. or Ctrl/Cmd+Shift+M', 'Node menu (arrows, Enter, Esc)'],
+  ['Ctrl/Cmd+F', 'Search (Enter / Shift+Enter: next / previous, Esc: close)'],
   ['Alt+↑ / Alt+↓', 'Move up / down'],
   ['Alt+← / Alt+→', 'Outdent / indent (mirrored on the left side)'],
-  ['Ctrl/Cmd+/ or Space', 'Fold / unfold'],
+  ['Ctrl/Cmd+/', 'Fold / unfold'],
   ['Alt+Shift+0, Alt+Shift+1…5', 'Fold to level 1, expand to level 1…5'],
   ['Ctrl/Cmd+Shift+1…5', 'Toggle priority 1️⃣…5️⃣'],
-  ['X', 'Toggle checkbox'],
-  ['Right-click', 'Numbering, flags, icons, merge'],
-  ['Drag a node', 'Re-parent or reorder'],
-  ['Alt+drag onto a node', 'Merge into it'],
+  ['Ctrl/Cmd+Shift+X', 'Toggle checkbox'],
+  ['Right-click', 'Node menu'],
+  ['Drag / Alt+drag', 'Move / merge'],
   ['Ctrl/Cmd+Z, +Shift+Z, Ctrl+Y', 'Undo / redo'],
-  ['Ctrl/Cmd+0 or F, Ctrl/Cmd+= / −', 'Fit, zoom']
+  ['Ctrl/Cmd+0, Ctrl/Cmd+= / −', 'Fit, zoom'],
+  ['F1 or Ctrl/Cmd+Shift+/', 'This help']
 ]
 
 /** The map action a key press asks for. `left`: the selected node is left of the root. */
@@ -39,12 +44,20 @@ export function keyAction(event: KeyInput, left = false): string | undefined {
     return digit !== undefined && Number(digit) <= 5 ? `level-${Math.max(1, Number(digit))}` : undefined
   }
   if (mod) {
-    if (altKey) return undefined
+    if (altKey) return event.ctrlKey && code === 'KeyC' ? 'callout' : undefined
     if (key === 'Enter' || key === 'Insert') return shiftKey ? 'parent' : key === 'Enter' ? 'child' : undefined
     if (shiftKey && digit !== undefined && Number(digit) >= 1 && Number(digit) <= 5) return `priority-${digit}`
+    // By physical key, so that layouts which move or shift these letters still work.
+    const letter = /^Key([A-Z])$/.exec(code)?.[1]?.toLowerCase() ?? key.toLowerCase()
     if (key.toLowerCase() === 'z') return shiftKey ? 'redo' : 'undo'
     if (key.toLowerCase() === 'y') return 'redo'
-    if (key === '/' || code === 'Slash') return 'fold'
+    if (key === '/' || code === 'Slash') return shiftKey ? 'help' : 'fold'
+    if (shiftKey && letter === 'k') return 'callout'
+    if (shiftKey && letter === 'm') return 'menu'
+    if (shiftKey && letter === 'x') return 'check'
+    if (!shiftKey && letter === 't') return 'note'
+    if (!shiftKey && letter === 'f') return 'search'
+    if (!shiftKey && key === '.') return 'menu'
     if (digit === '0' && !shiftKey) return 'fit'
     if (key === '=' || key === '+') return 'zoom-in'
     if (key === '-') return 'zoom-out'
@@ -61,10 +74,13 @@ export function keyAction(event: KeyInput, left = false): string | undefined {
   if (key.startsWith('Arrow')) return `nav-${key}`
   if (key === 'Enter') return shiftKey ? 'sibling-above' : 'sibling'
   if (key === 'Tab') return shiftKey ? undefined : 'child'
-  return ({
-    Insert: 'child', F2: 'rename', Delete: 'delete', Backspace: 'delete', ' ': 'fold', Escape: 'escape',
-    x: 'check', f: 'fit', '?': 'help', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out'
+  if (key === 'F10') return shiftKey ? 'menu' : undefined
+  const named = ({
+    Insert: 'child', F2: 'rename', F1: 'help', ContextMenu: 'menu', Delete: 'delete', Backspace: 'delete',
+    ' ': 'edit', Escape: 'escape'
   } as Record<string, string>)[key]
+  // Every other printable character starts retyping the title.
+  return named ?? ([...key].length === 1 ? 'type' : undefined)
 }
 
 const depth = (p: Placed): number => (p.parent ? depth(p.parent) + 1 : 0)

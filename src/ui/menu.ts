@@ -28,17 +28,18 @@ export function menuSections(node: MapNode, folded: boolean, readOnly: boolean):
     edit({ command: `${command}:${value}`, label: value, title, pressed })
   return [
     { entries: [
-      edit({ command: 'rename', label: 'Rename', hint: 'F2' }),
+      edit({ command: 'rename', label: 'Rename', hint: 'Space' }),
       edit({ command: 'child', label: 'Add child', hint: 'Ctrl+Enter' }, labelled || synthetic),
       edit({ command: 'sibling', label: 'Add sibling below', hint: 'Enter' }),
       edit({ command: 'sibling-above', label: 'Add sibling above', hint: 'Shift+Enter' }),
       edit({ command: 'parent', label: 'Add parent', hint: 'Ctrl+Shift+Enter' }),
-      edit({ command: 'note', label: node.notes.length ? 'Edit note' : 'Add note' }),
-      edit({ command: 'callout', label: node.callouts.length ? 'Edit callout' : 'Add callout' }),
+      edit({ command: 'note', label: node.notes.length ? 'Edit note' : 'Add note', hint: 'Ctrl+T' }),
+      edit({ command: 'callout', label: node.callouts.length ? 'Edit callout' : 'Add callout', hint: 'Ctrl+Shift+K' }),
       edit({ command: 'merge-parent', label: 'Merge into parent' },
         labelled && !!node.parent && node.parent.type !== 'root'),
       edit({ command: 'merge-previous', label: 'Merge with previous sibling' },
         labelled && !!previous && (previous.type === 'heading' || previous.type === 'item')),
+      ...(node.checked === null ? [] : [edit({ command: 'check', label: 'Toggle checkbox', hint: 'Ctrl+Shift+X' })]),
       { command: 'fold', label: folded ? 'Expand' : 'Fold', hint: 'Ctrl+/', disabled: !node.children.length },
       edit({ command: 'delete', label: 'Delete', hint: 'Del' }, !synthetic)
     ] },

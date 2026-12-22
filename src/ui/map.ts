@@ -41,6 +41,8 @@ export class MindMap {
   private frames = new Map<string, Frame>()
   private nodeMotion = new Tween()
   private viewMotion = new Tween()
+  private matches = new Set<string>()
+  private activeMatch: string | null = null
   private container: HTMLElement
   onFold: (node: ViewNode) => void = () => {}
 
@@ -94,6 +96,8 @@ export class MindMap {
       if (link) links.append(link)
       const group = el('g', { class: `node${side === -1 ? ' left' : side === 0 ? ' root' : ''}`, 'data-id': node.id })
       if (node.id === this.selected) group.classList.add('selected')
+      if (this.matches.has(node.id)) group.classList.add('match')
+      if (node.id === this.activeMatch) group.classList.add('match-active')
       group.append(el('rect', { class: 'hit', x: x - 2, y: y - 1, width: node.w + 4, height: node.h + 2, rx: 6 }))
       if (side !== 0) {
         group.append(el('line', { x1: x, y1: y + node.h, x2: x + node.w, y2: y + node.h, stroke: node.color, class: 'underline' }))
@@ -263,6 +267,26 @@ export class MindMap {
     for (const group of this.scene.querySelectorAll('.node')) {
       group.classList.toggle('selected', group.getAttribute('data-id') === id)
     }
+  }
+
+  /** Mark search results, now and after later renders. */
+  highlight(ids: string[], active: string | null): void {
+    this.matches = new Set(ids)
+    this.activeMatch = active
+    for (const group of this.scene.querySelectorAll('.node')) {
+      const id = group.getAttribute('data-id')
+      group.classList.toggle('match', !!id && this.matches.has(id))
+      group.classList.toggle('match-active', !!id && id === active)
+    }
+  }
+
+  /** Bring a node to the middle of the view. */
+  center(id: string): void {
+    const item = this.placed.find((p) => p.node.id === id)
+    const box = this.container.getBoundingClientRect()
+    if (!item || !box.width) return
+    const { k } = this.view
+    this.moveView({ k, x: box.width / 2 - (item.x + item.node.w / 2) * k, y: box.height / 2 - (item.y + item.node.h / 2) * k }, true)
   }
 
   /** Centre a node if it is off screen. */

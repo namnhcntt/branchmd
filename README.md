@@ -30,27 +30,37 @@ Files ending in `.mm.md` open in the mind map by default. Orca opens ordinary `.
 - Seven map themes (Auto follows Orca; Vibrant, Pastel, Ocean, Sunset, Minimal, Neon Dark), saved as `markmap.theme` and carried into exports.
 - Paragraphs under a node show as a 📝 badge with a preview; click it to edit. GitHub/Obsidian callouts (`> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION) show as cards on the map, editable in place.
 - Layout changes, folding and zooming are animated (off when the system asks for reduced motion); dragging and scrolling stay immediate.
+- Search titles, notes and callouts with Ctrl/Cmd+F; folded branches open around the match.
 - Export SVG, PNG or a standalone HTML file that folds and zooms offline.
 
 ### Editing on the map
 
+The map works without a mouse.
+
 | Keys | Action |
 | --- | --- |
+| Arrows | Select |
+| Any character | Retype the title (Enter saves, Esc restores) |
+| Space / F2 / double-click | Edit the title |
 | Ctrl/Cmd+Enter, Insert, Tab | Add child |
 | Enter / Shift+Enter | Add sibling below / above |
 | Ctrl/Cmd+Shift+Enter or Insert | Add parent |
-| F2 or double-click | Rename (Enter saves, Esc cancels) |
-| Delete or Backspace | Delete node and subtree |
-| Arrows | Select (mirrored on the left side) |
-| Alt+↑ ↓ / Alt+← → | Move up, down / outdent, indent |
-| Ctrl/Cmd+/ or Space | Fold / unfold |
+| Delete / Backspace | Delete node and subtree |
+| Ctrl/Cmd+T | Note (Ctrl/Cmd+Enter saves, Esc cancels) |
+| Ctrl/Cmd+Shift+K or Ctrl+Alt+C | Callout |
+| Shift+F10, Menu key, Ctrl/Cmd+. or Ctrl/Cmd+Shift+M | Node menu (arrows, Enter, Esc) |
+| Ctrl/Cmd+F | Search (Enter / Shift+Enter: next / previous, Esc: close) |
+| Alt+↑ / Alt+↓ | Move up / down |
+| Alt+← / Alt+→ | Outdent / indent (mirrored on the left side) |
+| Ctrl/Cmd+/ | Fold / unfold |
 | Alt+Shift+0, Alt+Shift+1…5 | Fold to level 1, expand to level 1…5 |
 | Ctrl/Cmd+Shift+1…5 | Toggle priority 1️⃣…5️⃣ |
-| X | Toggle checkbox |
-| Drag | Re-parent (drop on a node) or reorder (drop on its top or bottom edge) |
-| Alt+drag | Merge |
-| Ctrl/Cmd+0 or F, Ctrl/Cmd+= − | Fit, zoom |
-| Cmd/Ctrl+Z, Shift+Z, Ctrl+Y | Undo / redo |
+| Ctrl/Cmd+Shift+X | Toggle checkbox |
+| Right-click | Node menu |
+| Drag / Alt+drag | Move / merge |
+| Ctrl/Cmd+Z, +Shift+Z, Ctrl+Y | Undo / redo |
+| Ctrl/Cmd+0, Ctrl/Cmd+= / − | Fit, zoom |
+| F1 or Ctrl/Cmd+Shift+/ | This help |
 
 Map edits are written back as small changes to the lines involved. Frontmatter, paragraphs, quotes, comments and untouched sections are kept as written. After each edit the document is parsed again and compared with the expected tree; an edit that Markdown cannot express (a heading inside a list item, a seventh heading level) is refused instead of guessed. Paragraphs, quotes and comments are not nodes; they travel with the heading or list item that contains them.
 
@@ -75,7 +85,7 @@ markmap:
 - The frame has no network, so images in nodes show as their alt text and raw HTML is not rendered.
 - Merging keeps the target's checkbox, flag and priority; where both have one, the source's is dropped. A heading with sub-headings cannot merge into a list item.
 - Underlined (`===`) headings can be flagged but not numbered.
-- The host app may claim some Ctrl/Cmd shortcuts before the map sees them; the toolbar and single-key equivalents still work.
+- The host app may claim some Ctrl/Cmd shortcuts before the map sees them; the toolbar and the node menu offer the same actions.
 - Code, table and math block nodes can be moved and deleted on the map; edit their content in the Markdown pane.
 
 ## Develop

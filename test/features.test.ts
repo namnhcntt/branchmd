@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   EditRefused, addSiblingBefore, wrapParent, merge, mergeIntoParent, mergeWithPrevious, move, setFlag,
   toggleIcon, clearIcons, numberChildren, unnumberChildren, splitLabel, keyAction, navigate, foldToLevel,
-  dropMode, layout, parse, rename, setColor, setTheme, readOptions, setNote, setCallout, noteText
+  dropMode, layout, parse, searchNodes, rename, setColor, setTheme, readOptions, setNote, setCallout, noteText
 } from '../editor/core.js'
 
 const id = (source: string, label: string): string => {
@@ -190,6 +190,13 @@ test('shortcuts', () => {
     [press('/', 'c', 'Slash'), 'fold'], [press(')', 'as', 'Digit0'), 'level-1'], [press('⁄', 'as', 'Digit1'), 'level-1'],
     [press('€', 'as', 'Digit5'), 'level-5'], [press('0', 'm', 'Digit0'), 'fit'], [press('=', 'c'), 'zoom-in'],
     [press('-', 'c'), 'zoom-out'], [press('!', 'cs', 'Digit1'), 'priority-1'], [press('%', 'ms', 'Digit5'), 'priority-5'],
+    [press(' '), 'edit'], [press('a'), 'type'], [press('A', 's'), 'type'], [press('đ'), 'type'], [press('x'), 'type'],
+    [press('f'), 'type'], [press('?', 's'), 'type'], [press('m'), 'type'], [press('+', 's'), 'type'],
+    [press('t', 'c', 'KeyT'), 'note'], [press('t', 'm', 'KeyT'), 'note'], [press('f', 'm', 'KeyF'), 'search'],
+    [press('F10', 's'), 'menu'], [press('F10'), undefined], [press('ContextMenu'), 'menu'], [press('.', 'c'), 'menu'],
+    [press('M', 'cs', 'KeyM'), 'menu'], [press('K', 'ms', 'KeyK'), 'callout'], [press('c', 'ca', 'KeyC'), 'callout'],
+    [press('X', 'cs', 'KeyX'), 'check'], [press('F1'), 'help'], [press('?', 'cs', 'Slash'), 'help'],
+    [press('Shift', 's'), undefined], [press('a', 'a'), undefined],
     [press('z', 'm'), 'undo'], [press('Z', 'ms'), 'redo'], [press('y', 'c'), 'redo'], [press('s', 'c'), undefined]
   ]
   for (const [event, action] of cases) assert.equal(keyAction(event), action, JSON.stringify(event))
@@ -322,4 +329,16 @@ test('notes keep autolinks and inline HTML, and an unchanged save writes nothing
 test('theme editing checks nested frontmatter values', () => {
   const nested = '---\nmarkmap:\n  colors:\n    - a\n  maxWidth: 1\nother:\n  deep: {k: [1, 2]}\n---\n\nx\n'
   assert.equal(setTheme(nested, 'ocean').text, nested.replace('markmap:\n', 'markmap:\n  theme: ocean\n'))
+})
+
+test('search finds titles, notes and callouts in document order', () => {
+  const source = '# Đường\n\n## alpha\n\nA hidden NOTE.\n\n- beta\n\n  > [!TIP] Head\n  > inside tip\n\n## note here\n'
+  const doc = parse(source)
+  const names = (q: string) => searchNodes(doc, q).map((i) => doc.nodes.get(i)!.text)
+  assert.deepEqual(names('note'), ['alpha', 'note here'])
+  assert.deepEqual(names('INSIDE'), ['beta'])
+  assert.deepEqual(names('head'), ['beta'])
+  assert.deepEqual(names('đường'.normalize('NFD')), ['Đường'])
+  assert.deepEqual(names('  '), [])
+  assert.deepEqual(names('zzz'), [])
 })

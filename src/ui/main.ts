@@ -6,7 +6,7 @@ import { EditorView, highlightActiveLine, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import * as ops from '../core/edit.ts'
 import { dropMode, foldToLevel, keyAction, navigate, SHORTCUTS, type DropMode } from '../core/keys.ts'
-import { PRIORITIES } from '../core/markers.ts'
+import { joinLabel, PRIORITIES, splitLabel } from '../core/markers.ts'
 import { THEMES } from '../core/themes.ts'
 import { mergeText, textChange } from '../core/merge.ts'
 import { readOptions, type Layout, type MapOptions } from '../core/options.ts'
@@ -17,6 +17,8 @@ import { viewTree } from './view-tree.ts'
 import { toHtml, toPng, toSvg } from './export.ts'
 import { menuSections, openMenu } from './menu.ts'
 import { popover } from './popover.ts'
+import { searchBar } from './search.ts'
+import { searchNodes } from '../core/search.ts'
 
 type Mode = 'split' | 'map' | 'markdown'
 
@@ -39,6 +41,7 @@ let layoutChoice: Layout | null = null
 let fitted = false
 const folds = new Map<string, boolean>()
 const map = new MindMap(stage)
+let search: ReturnType<typeof searchBar> | undefined
 
 /** Marks changes that came from Orca, so they are not sent back. */
 const outside = Annotation.define<boolean>()
@@ -92,7 +95,9 @@ session.onReplace((value) => {
   if (/\r\n/.test(value)) eol = '\r\n'
   else if (/\n/.test(value)) eol = '\n'
   replaceText(value, { annotations: [outside.of(true), Transaction.addToHistory.of(false)] })
+  const wasRenaming = !!renaming
   cancelRename()
+  if (wasRenaming && document.hasFocus()) stage.focus()
   notePopover.close()
   draw()
 })
@@ -138,6 +143,11 @@ function draw(): void {
   if (mode() === 'markdown') return
   map.render(root, currentLayout(), options.maxWidth)
   if (!fitted) fitted = map.fit(false)
+  // Undo, folding or an outside write can remove the selected node: keep the keyboard somewhere.
+  let id = map.selected
+  while (id && !find(id)) id = id.includes('.') ? id.slice(0, id.lastIndexOf('.')) : null
+  if (id !== map.selected) map.select(id ?? viewRoot(doc).id)
+  search?.refresh()
   $('layout').textContent = currentLayout() === 'right' ? 'One-sided' : 'Two-sided'
 }
 
@@ -202,15 +212,16 @@ map.onFold = (node) => {
 
 // ---- Rename -----------------------------------------------------------------
 
-let renaming: { id: string; added: boolean; initial: string } | null = null
+/** `from`: for a node just added, what was selected before, to go back to on Escape. */
+let renaming: { id: string; from: string | null; initial: string } | null = null
 
-function startRename(id: string, added = false): void {
+function startRename(id: string, from: string | null = null): boolean {
   const item = find(id)
   const node = doc.nodes.get(id)
-  if (!item || !node || session.readOnly) return
+  if (!item || !node || session.readOnly) return false
   if (node.type !== 'heading' && node.type !== 'item') {
     notify('Edit this block in the Markdown pane')
-    return
+    return false
   }
   const { x, y, k } = map.view
   const width = Math.max(200, item.node.w * k + 24)
@@ -223,9 +234,10 @@ function startRename(id: string, added = false): void {
   input.style.width = `${width}px`
   input.value = node.text
   input.hidden = false
-  renaming = { id, added, initial: node.text }
+  renaming = { id, from, initial: node.text }
   input.focus()
   input.select()
+  return true
 }
 
 function finishRename(): string | null {
@@ -255,9 +267,13 @@ input.addEventListener('keydown', (event) => {
     const id = finishRename()
     if (id) add('child', id)
   } else if (event.key === 'Escape') {
-    const added = renaming?.added
+    const from = renaming?.from
     cancelRename()
-    if (added) undo(editor)
+    if (from) {
+      undo(editor)
+      draw()
+      select(from)
+    }
     stage.focus()
   }
 })
@@ -299,6 +315,29 @@ function editBlock(id: string | null, kind: 'note' | 'callout', index = 0): void
   }
 }
 
+// ---- Search -------------------------------------------------------------------
+
+search = searchBar($('search'), {
+  find: (query) => searchNodes(doc, query),
+  show(ids, active, reveal) {
+    map.highlight(ids, active)
+    if (!reveal || !active) return
+    unfold(active)
+    select(active)
+    map.center(active)
+  },
+  done: () => stage.focus()
+})
+window.addEventListener('keydown', (event) => {
+  // The map handles its own keys; this catches the shortcut from the toolbar or an unfocused page.
+  const target = event.target as Element
+  if (target.closest('#stage, #source, #popover, #menu')) return
+  if (keyAction(event) === 'search') {
+    event.preventDefault()
+    actions.search!()
+  }
+})
+
 // ---- Operations ---------------------------------------------------------------
 
 function add(kind: 'child' | 'sibling' | 'sibling-above', id = map.selected): void {
@@ -306,7 +345,7 @@ function add(kind: 'child' | 'sibling' | 'sibling-above', id = map.selected): vo
   const target = id === viewRoot(doc).id ? 'child' : kind
   const make = { child: ops.addChild, sibling: ops.addSibling, 'sibling-above': ops.addSiblingBefore }[target]
   const next = apply((s) => make(s, id!))
-  if (next) startRename(next, true)
+  if (next) startRename(next, id)
 }
 
 const withSelection = (edit: (s: string, id: string) => ops.EditResult) => () => {
@@ -321,7 +360,7 @@ const actions: Record<string, () => void> = {
   parent: () => {
     const id = map.selected
     const next = id && apply((s) => ops.wrapParent(s, id))
-    if (next) startRename(next, true)
+    if (id && next) startRename(next, id)
   },
   delete: withSelection(ops.remove),
   up: withSelection((s, id) => ops.moveStep(s, id, -1)),
@@ -331,6 +370,15 @@ const actions: Record<string, () => void> = {
   check: withSelection(ops.toggleCheck),
   rename: () => map.selected && startRename(map.selected),
   note: () => editBlock(map.selected, 'note'),
+  search: () => {
+    if (mode() === 'markdown') return
+    finishRename()
+    search?.open()
+  },
+  menu: () => map.selected && showMenu(map.selected),
+  edit: () => {
+    if (map.selected && startRename(map.selected)) input.setSelectionRange(input.value.length, input.value.length)
+  },
   callout: () => editBlock(map.selected, 'callout'),
   undo: () => { undo(editor); draw() },
   redo: () => { redo(editor); draw() },
@@ -423,19 +471,26 @@ function goTo(key: string): void {
 function showLevel(level: number): void {
   for (const [key, folded] of foldToLevel(root, level)) folds.set(key, folded)
   draw()
-  // A selection that is now folded away moves up to its nearest visible ancestor.
-  let id = map.selected
-  while (id && !find(id)) id = id.includes('.') ? id.slice(0, id.lastIndexOf('.')) : null
-  map.select(id)
   map.fit()
 }
 
 stage.addEventListener('keydown', (event) => {
-  if (event.isComposing) return
+  if (event.isComposing || (event.target as Element).closest('input, textarea, select, button')) return
   const action = keyAction(event, find(map.selected ?? '')?.side === -1)
   if (!action) return
   if (action === 'escape') {
     help.hidden = true
+    return
+  }
+  if (action === 'type') {
+    // Not prevented: the browser puts this key press into the box that now has focus.
+    const node = map.selected ? doc.nodes.get(map.selected) : null
+    if (node && startRename(node.id)) {
+      // The new title keeps the node's flag, icons and number; the key lands after them.
+      const prefix = joinLabel({ ...splitLabel(node.text, node.type === 'heading'), rest: '' })
+      input.value = prefix && `${prefix} `
+      input.setSelectionRange(input.value.length, input.value.length)
+    }
     return
   }
   event.preventDefault()
@@ -444,7 +499,8 @@ stage.addEventListener('keydown', (event) => {
   else if (action.startsWith('priority-')) {
     withSelection((s, id) => ops.toggleIcon(s, id, PRIORITIES[Number(action.slice(9)) - 1]!))()
   } else actions[action]!()
-  if (!renaming) stage.focus()
+  // Editors that opened keep the focus; otherwise it stays on the map.
+  if (!renaming && menu.hidden && $('popover').hidden && $('search').hidden) stage.focus()
 })
 
 // ---- Context menu ---------------------------------------------------------------
@@ -458,15 +514,26 @@ function closeMenu(focus = true): void {
   if (focus) stage.focus()
 }
 
+/** Open the node's menu at the pointer, or beside the node when asked from the keyboard. */
+function showMenu(id: string, at?: { x: number; y: number }): void {
+  const node = doc.nodes.get(id)
+  if (!node) return closeMenu()
+  select(id)
+  menuFor = id
+  map.reveal(id)
+  const item = find(id)
+  const box = stage.getBoundingClientRect()
+  const { x, y, k } = map.view
+  const point = at ?? { x: box.left + (item ? item.x * k + x : 0), y: box.top + (item ? (item.y + item.node.h) * k + y : 0) }
+  openMenu(menu, menuSections(node, !!item?.node.folded, session.readOnly), point.x, point.y)
+}
+
 map.svg.addEventListener('contextmenu', (event) => {
   event.preventDefault()
   finishRename()
   const id = nodeFrom(event.target as Element)
-  const node = id ? doc.nodes.get(id) : null
-  if (!id || !node) return closeMenu()
-  select(id)
-  menuFor = id
-  openMenu(menu, menuSections(node, !!find(id)?.node.folded, session.readOnly), event.clientX, event.clientY)
+  if (id) showMenu(id, { x: event.clientX, y: event.clientY })
+  else closeMenu()
 })
 
 const commands: Record<string, (s: string, id: string, value: string) => ops.EditResult> = {
@@ -508,8 +575,12 @@ menu.addEventListener('contextmenu', (event) => event.preventDefault())
 document.addEventListener('pointerdown', (event) => {
   if (!menu.contains(event.target as Node)) closeMenu(false)
 }, true)
+// Never pull focus back from the rest of Orca; take it up again when the person returns.
 window.addEventListener('blur', () => closeMenu(false))
-window.addEventListener('resize', () => closeMenu(false))
+window.addEventListener('focus', () => {
+  if (document.activeElement === document.body) stage.focus()
+})
+window.addEventListener('resize', () => closeMenu())
 map.svg.addEventListener('wheel', () => closeMenu(), { passive: true })
 
 // ---- Pointer: select, pan, drag to move or merge --------------------------------

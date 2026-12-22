@@ -30,7 +30,7 @@ export function toSvg(map: MindMap): { svg: string; width: number; height: numbe
   svg.setAttribute('height', String(Math.ceil(box.height)))
   svg.classList.toggle('map-dark', map.svg.parentElement!.classList.contains('map-dark'))
   svg.querySelector('g')!.removeAttribute('transform')
-  svg.querySelectorAll('.selected').forEach((n) => n.classList.remove('selected'))
+  svg.querySelectorAll('.selected, .match, .match-active').forEach((n) => n.classList.remove('selected', 'match', 'match-active'))
   const style = document.createElementNS(SVG, 'style')
   style.textContent = `${themeCss(':root', map)}svg{background:var(--orca-background,#fff)}${css(map)}`
   svg.prepend(style)

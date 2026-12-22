@@ -14,9 +14,10 @@
     <button data-action="mode-markdown">Markdown</button>
     <span class="gap"></span>
     <button data-action="layout" id="layout" title="Switch between two-sided and one-sided layout">Two-sided</button>
-    <button data-action="fit" title="Fit to view (F)">Fit</button>
-    <button data-action="zoom-out" title="Zoom out (-)">−</button>
-    <button data-action="zoom-in" title="Zoom in (+)">+</button>
+    <button data-action="search" title="Search (Ctrl/Cmd+F)" aria-label="Search">🔍</button>
+    <button data-action="fit" title="Fit to view (Ctrl/Cmd+0)">Fit</button>
+    <button data-action="zoom-out" title="Zoom out (Ctrl/Cmd+−)">−</button>
+    <button data-action="zoom-in" title="Zoom in (Ctrl/Cmd+=)">+</button>
     <button data-action="fold-all">Fold all</button>
     <button data-action="expand-all">Expand</button>
     <span class="gap"></span>
@@ -42,7 +43,7 @@
         <button data-action="export-png">PNG</button>
       </div>
     </details>
-    <button data-action="help" title="Keyboard shortcuts">?</button>
+    <button data-action="help" title="Keyboard shortcuts (F1)">?</button>
     <span id="readonly" hidden>Read-only</span>
   </div>
   <div id="panes">
@@ -50,6 +51,13 @@
     <div id="splitter"></div>
     <div id="stage" tabindex="0" aria-label="Mind map">
       <input id="rename" hidden aria-label="Node text">
+      <div id="search" role="search" hidden>
+        <input type="search" placeholder="Search titles, notes, callouts" aria-label="Search the map" spellcheck="false">
+        <output aria-live="polite"></output>
+        <button data-search="previous" title="Previous (Shift+Enter)">↑</button>
+        <button data-search="next" title="Next (Enter)">↓</button>
+        <button data-search="close" title="Close (Esc)">✕</button>
+      </div>
       <div id="help" hidden>
         <table id="shortcuts"></table>
       </div>
