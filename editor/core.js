@@ -965,7 +965,7 @@ var require_katex = __commonJS({
             "ì": "ı̀"
           };
           class SymbolNode {
-            constructor(text2, height, depth, italic2, skew2, width, classes, style) {
+            constructor(text2, height, depth2, italic2, skew2, width, classes, style) {
               this.text = void 0;
               this.height = void 0;
               this.depth = void 0;
@@ -977,7 +977,7 @@ var require_katex = __commonJS({
               this.style = void 0;
               this.text = text2;
               this.height = height || 0;
-              this.depth = depth || 0;
+              this.depth = depth2 || 0;
               this.italic = italic2 || 0;
               this.skew = skew2 || 0;
               this.width = width || 0;
@@ -4493,22 +4493,22 @@ var require_katex = __commonJS({
           };
           const sizeElementFromChildren = function(elem) {
             let height = 0;
-            let depth = 0;
+            let depth2 = 0;
             let maxFontSize = 0;
             for (let i = 0; i < elem.children.length; i++) {
               const child = elem.children[i];
               if (child.height > height) {
                 height = child.height;
               }
-              if (child.depth > depth) {
-                depth = child.depth;
+              if (child.depth > depth2) {
+                depth2 = child.depth;
               }
               if (child.maxFontSize > maxFontSize) {
                 maxFontSize = child.maxFontSize;
               }
             }
             elem.height = height;
-            elem.depth = depth;
+            elem.depth = depth2;
             elem.maxFontSize = maxFontSize;
           };
           const makeSpan = function(classes, children, options, style) {
@@ -4544,8 +4544,8 @@ var require_katex = __commonJS({
             if (params.positionType === "individualShift") {
               const oldChildren = params.children;
               const children = [oldChildren[0]];
-              const depth2 = -oldChildren[0].shift - oldChildren[0].elem.depth;
-              let currPos = depth2;
+              const depth3 = -oldChildren[0].shift - oldChildren[0].elem.depth;
+              let currPos = depth3;
               for (let i = 1; i < oldChildren.length; i++) {
                 const diff = -oldChildren[i].shift - currPos - oldChildren[i].elem.depth;
                 const size = diff - (oldChildren[i - 1].elem.height + oldChildren[i - 1].elem.depth);
@@ -4558,39 +4558,39 @@ var require_katex = __commonJS({
               }
               return {
                 children,
-                depth: depth2
+                depth: depth3
               };
             }
-            let depth;
+            let depth2;
             if (params.positionType === "top") {
               let bottom = params.positionData;
               for (let i = 0; i < params.children.length; i++) {
                 const child = params.children[i];
                 bottom -= child.type === "kern" ? child.size : child.elem.height + child.elem.depth;
               }
-              depth = bottom;
+              depth2 = bottom;
             } else if (params.positionType === "bottom") {
-              depth = -params.positionData;
+              depth2 = -params.positionData;
             } else {
               const firstChild = params.children[0];
               if (firstChild.type !== "elem") {
                 throw new Error('First child must have type "elem".');
               }
               if (params.positionType === "shift") {
-                depth = -firstChild.elem.depth - params.positionData;
+                depth2 = -firstChild.elem.depth - params.positionData;
               } else if (params.positionType === "firstBaseline") {
-                depth = -firstChild.elem.depth;
+                depth2 = -firstChild.elem.depth;
               } else {
                 throw new Error("Invalid positionType " + params.positionType + ".");
               }
             }
             return {
               children: params.children,
-              depth
+              depth: depth2
             };
           };
           const makeVList = function(params, options) {
-            const _getVListChildrenAndD = getVListChildrenAndDepth(params), children = _getVListChildrenAndD.children, depth = _getVListChildrenAndD.depth;
+            const _getVListChildrenAndD = getVListChildrenAndDepth(params), children = _getVListChildrenAndD.children, depth2 = _getVListChildrenAndD.depth;
             let pstrutSize = 0;
             for (let i = 0; i < children.length; i++) {
               const child = children[i];
@@ -4603,9 +4603,9 @@ var require_katex = __commonJS({
             const pstrut = makeSpan(["pstrut"], []);
             pstrut.style.height = makeEm(pstrutSize);
             const realChildren = [];
-            let minPos = depth;
-            let maxPos = depth;
-            let currPos = depth;
+            let minPos = depth2;
+            let maxPos = depth2;
+            let currPos = depth2;
             for (let i = 0; i < children.length; i++) {
               const child = children[i];
               if (child.type === "kern") {
@@ -7300,7 +7300,7 @@ var require_katex = __commonJS({
             if (center) {
               axisHeight *= options.sizeMultiplier;
             }
-            const depth = realHeightTotal / 2 - axisHeight;
+            const depth2 = realHeightTotal / 2 - axisHeight;
             const stack = [];
             if (svgLabel.length > 0) {
               const midHeight = realHeightTotal - topHeightTotal - bottomHeightTotal;
@@ -7342,7 +7342,7 @@ var require_katex = __commonJS({
             const newOptions = options.havingBaseStyle(src_Style.TEXT);
             const inner2 = makeVList({
               positionType: "bottom",
-              positionData: depth,
+              positionData: depth2,
               children: stack
             }, newOptions);
             return styleWrap(makeSpan(["delimsizing", "mult"], [inner2], newOptions), src_Style.TEXT, options, classes);
@@ -7540,11 +7540,11 @@ var require_katex = __commonJS({
               return makeStackedDelim(delim, height, center, options, mode, classes);
             }
           };
-          const makeLeftRightDelim = function(delim, height, depth, options, mode, classes) {
+          const makeLeftRightDelim = function(delim, height, depth2, options, mode, classes) {
             const axisHeight = options.fontMetrics().axisHeight * options.sizeMultiplier;
             const delimiterFactor = 901;
             const delimiterExtend = 5 / options.fontMetrics().ptPerEm;
-            const maxDistFromAxis = Math.max(height - axisHeight, depth + axisHeight);
+            const maxDistFromAxis = Math.max(height - axisHeight, depth2 + axisHeight);
             const totalHeight = Math.max(
               // In real TeX, calculations are done using integral values which are
               // 65536 per pt, or 655360 per em. So, the division here truncates in
@@ -8388,7 +8388,7 @@ var require_katex = __commonJS({
             for (r = 0; r < group.body.length; ++r) {
               const inrow = group.body[r];
               let height = arstrutHeight;
-              let depth = arstrutDepth;
+              let depth2 = arstrutDepth;
               if (nc < inrow.length) {
                 nc = inrow.length;
               }
@@ -8400,8 +8400,8 @@ var require_katex = __commonJS({
               };
               for (c = 0; c < inrow.length; ++c) {
                 const elt = buildGroup(inrow[c], options);
-                if (depth < elt.depth) {
-                  depth = elt.depth;
+                if (depth2 < elt.depth) {
+                  depth2 = elt.depth;
                 }
                 if (height < elt.height) {
                   height = elt.height;
@@ -8414,20 +8414,20 @@ var require_katex = __commonJS({
                 gap = calculateSize(rowGap, options);
                 if (gap > 0) {
                   gap += arstrutDepth;
-                  if (depth < gap) {
-                    depth = gap;
+                  if (depth2 < gap) {
+                    depth2 = gap;
                   }
                   gap = 0;
                 }
               }
               if (group.addJot && r < group.body.length - 1) {
-                depth += jot;
+                depth2 += jot;
               }
               outrow.height = height;
-              outrow.depth = depth;
+              outrow.depth = depth2;
               totalHeight += height;
               outrow.pos = totalHeight;
-              totalHeight += depth + gap;
+              totalHeight += depth2 + gap;
               body[r] = outrow;
               setHLinePos(hLinesBeforeRow[r + 1]);
             }
@@ -9981,38 +9981,38 @@ var require_katex = __commonJS({
             },
             htmlBuilder: (group, options) => {
               const height = calculateSize(group.height, options);
-              let depth = 0;
+              let depth2 = 0;
               if (group.totalheight.number > 0) {
-                depth = calculateSize(group.totalheight, options) - height;
+                depth2 = calculateSize(group.totalheight, options) - height;
               }
               let width = 0;
               if (group.width.number > 0) {
                 width = calculateSize(group.width, options);
               }
               const style = {
-                height: makeEm(height + depth)
+                height: makeEm(height + depth2)
               };
               if (width > 0) {
                 style.width = makeEm(width);
               }
-              if (depth > 0) {
-                style.verticalAlign = makeEm(-depth);
+              if (depth2 > 0) {
+                style.verticalAlign = makeEm(-depth2);
               }
               const node = new Img(group.src, group.alt, style);
               node.height = height;
-              node.depth = depth;
+              node.depth = depth2;
               return node;
             },
             mathmlBuilder: (group, options) => {
               const node = new MathNode("mglyph", []);
               node.setAttribute("alt", group.alt);
               const height = calculateSize(group.height, options);
-              let depth = 0;
+              let depth2 = 0;
               if (group.totalheight.number > 0) {
-                depth = calculateSize(group.totalheight, options) - height;
-                node.setAttribute("valign", makeEm(-depth));
+                depth2 = calculateSize(group.totalheight, options) - height;
+                node.setAttribute("valign", makeEm(-depth2));
               }
-              node.setAttribute("height", makeEm(height + depth));
+              node.setAttribute("height", makeEm(height + depth2));
               if (group.width.number > 0) {
                 const width = calculateSize(group.width, options);
                 node.setAttribute("width", makeEm(width));
@@ -12605,23 +12605,23 @@ var require_katex = __commonJS({
               }
               const start = this.future();
               let tok;
-              let depth = 0;
+              let depth2 = 0;
               let match = 0;
               do {
                 tok = this.popToken();
                 tokens.push(tok);
                 if (tok.text === "{") {
-                  ++depth;
+                  ++depth2;
                 } else if (tok.text === "}") {
-                  --depth;
-                  if (depth === -1) {
+                  --depth2;
+                  if (depth2 === -1) {
                     throw new src_ParseError("Extra }", tok);
                   }
                 } else if (tok.text === "EOF") {
                   throw new src_ParseError("Unexpected end of input in a macro argument, expected '" + (delims2 && isDelimited ? delims2[match] : "}") + "'", tok);
                 }
                 if (delims2 && isDelimited) {
-                  if ((depth === 0 || depth === 1 && delims2[match] === "{") && tok.text === delims2[match]) {
+                  if ((depth2 === 0 || depth2 === 1 && delims2[match] === "{") && tok.text === delims2[match]) {
                     ++match;
                     if (match === delims2.length) {
                       tokens.splice(-match, match);
@@ -12631,7 +12631,7 @@ var require_katex = __commonJS({
                     match = 0;
                   }
                 }
-              } while (depth !== 0 || isDelimited);
+              } while (depth2 !== 0 || isDelimited);
               if (start.text === "{" && tokens[tokens.length - 1].text === "}") {
                 tokens.pop();
                 tokens.shift();
@@ -15676,12 +15676,12 @@ var REBuilder = class {
   escapeRE(str) {
     return str.replace(/[.?*+^$[\]\\(){}|-]/g, "\\$&");
   }
-  nestedPairRE(open, close, depth = 4) {
+  nestedPairRE(open, close, depth2 = 4) {
     const openRE = this.escapeRE(open);
     const closeRE = this.escapeRE(close);
     const atom = `(?:(?!${this.src_ZCc}|${openRE}|${closeRE}).)`;
     let pair = `${openRE}${atom}{0,1000}${closeRE}`;
-    for (let level = 2; level <= depth; level++) pair = `${openRE}(?:${atom}|${pair}){0,1000}${closeRE}`;
+    for (let level = 2; level <= depth2; level++) pair = `${openRE}(?:${atom}|${pair}){0,1000}${closeRE}`;
     return pair;
   }
   get_text_separators() {
@@ -20180,7 +20180,33 @@ var math = { throwOnError: false, trust: false };
 var md = new MarkdownItCallable({ html: false, linkify: true }).use(plugin, math);
 var blockMd = new MarkdownItCallable({ html: true }).use(plugin, math);
 
+// src/core/themes.ts
+var PALETTE = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#17a2b8", "#bcbd22"];
+var THEMES = [
+  { id: "auto", name: "Auto (Orca)", palette: PALETTE },
+  { id: "vibrant", name: "Vibrant", palette: ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#009bc2", "#f032e6", "#7a9e00"] },
+  { id: "pastel", name: "Pastel", palette: ["#e58c8a", "#7fb8a4", "#8aa6e0", "#e3a86b", "#b595d6", "#6fbcd1", "#d99ac0", "#a3b86c"] },
+  { id: "ocean", name: "Ocean", palette: ["#0077b6", "#00a6a6", "#023e8a", "#2a9d8f", "#4895ef", "#006d77", "#5e60ce", "#0096c7"] },
+  { id: "sunset", name: "Sunset", palette: ["#d00000", "#e85d04", "#9d0208", "#f48c06", "#7b2cbf", "#c9184a", "#b5651d", "#ff4d6d"] },
+  { id: "minimal", name: "Minimal", palette: ["#6b7280"] },
+  { id: "neon", name: "Neon Dark", palette: ["#00f5d4", "#f15bb5", "#fee440", "#00bbf9", "#9b5de5", "#39ff14", "#ff6d00", "#ff206e"] }
+];
+var themeById = (id) => THEMES.find((t) => t.id === id) ?? THEMES[0];
+var BRANCH_COLORS = [
+  { color: "#e6194b", name: "Red" },
+  { color: "#f58231", name: "Orange" },
+  { color: "#ffb000", name: "Amber" },
+  { color: "#3cb44b", name: "Green" },
+  { color: "#00b8a9", name: "Teal" },
+  { color: "#1e90ff", name: "Blue" },
+  { color: "#7b4dff", name: "Violet" },
+  { color: "#f032e6", name: "Magenta" }
+];
+var COLOR_COMMENT = /[ \t]*<!--[ \t]*color:[ \t]*(#[0-9a-fA-F]{3,8})[ \t]*-->/;
+var colorComment = (color) => color ? ` <!-- color:${color} -->` : "";
+
 // src/core/parse.ts
+var CALLOUT_TYPES = ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"];
 var ITEM_PREFIX = /^([ \t]*)([-*+]|\d{1,9}[.)])(?=[ \t]|\r?\n|$)([ \t]*)(\[[ xX]\](?=[ \t]|\r?\n|$)[ \t]*)?/;
 var splitLines = (text2) => text2.split(/(?<=\n|\r(?!\n))/).filter((l) => l !== "");
 var chomp = (line) => line.replace(/\r?\n$|\r$/, "");
@@ -20215,6 +20241,9 @@ function makeNode(type, start, end, parent) {
     textEnd: end,
     text: "",
     checked: null,
+    color: null,
+    notes: [],
+    callouts: [],
     indent: 0,
     contentCol: 0,
     marker: "",
@@ -20239,13 +20268,24 @@ function parse(source) {
   };
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
-    if (token.type === "blockquote_open") quoted++;
+    if (token.type === "blockquote_open") {
+      if (!quoted && token.map) {
+        const start2 = token.map[0] + bodyStart;
+        const callout = readCallout(lines, start2, trimEnd(start2, token.map[1] + bodyStart));
+        if (callout) container().callouts.push(callout);
+      }
+      quoted++;
+    }
     if (token.type === "blockquote_close") quoted--;
     if (token.type === "list_item_close" && !quoted) items.pop();
     if (quoted || !token.map) continue;
     const start = token.map[0] + bodyStart;
     const end = trimEnd(start, token.map[1] + bodyStart);
-    if (token.type === "heading_open" && !items.length) {
+    if (token.type === "paragraph_open") {
+      const owner2 = container();
+      const label = owner2.type === "item" && start <= owner2.textStart;
+      if (!label) owner2.notes.push([start, end]);
+    } else if (token.type === "heading_open" && !items.length) {
       const level = Number(token.tag.slice(1));
       while (headings.length && headings[headings.length - 1].level >= level) {
         const closed = headings.pop();
@@ -20290,12 +20330,29 @@ function parse(source) {
   for (const heading2 of headings) heading2.end = trimEnd(heading2.start, lines.length);
   const nodes = /* @__PURE__ */ new Map();
   const index = (node, id) => {
+    if (node.type === "heading" || node.type === "item") {
+      const color = new RegExp(`${COLOR_COMMENT.source}(?=[ \\t]*$)`).exec(node.text);
+      if (color) {
+        node.color = color[1];
+        node.text = node.text.slice(0, color.index).trimEnd();
+      }
+    }
     node.id = id;
     nodes.set(id, node);
     node.children.forEach((child, n) => index(child, `${id}.${n}`));
   };
   index(root, "0");
   return { lines, eol, frontmatter: lines.slice(0, bodyStart).join(""), bodyStart, root, nodes };
+}
+function readCallout(lines, start, end) {
+  const unquote = (line) => chomp(line).replace(/^[ \t]*>[ \t]?/, "");
+  const first = /^[ \t]*>/.test(lines[start]) ? /^\[!(\w+)\](.*)$/.exec(unquote(lines[start]).trim()) : null;
+  const type = CALLOUT_TYPES.find((t) => t === first?.[1].toUpperCase());
+  if (!type) return null;
+  return { start, end, type, header: first[2], text: lines.slice(start + 1, end).map(unquote).join("\n").trimEnd() };
+}
+function noteText(doc, node) {
+  return node.notes.map(([start, end]) => doc.lines.slice(start, end).map((l) => chomp(l).replace(/^[ \t]+/, "")).join("\n")).join("\n\n");
 }
 function viewRoot(doc) {
   const only = doc.root.children.length === 1 ? doc.root.children[0] : null;
@@ -20308,751 +20365,6 @@ function nodeAtLine(doc, line) {
     if (!next) return node;
     node = next;
   }
-}
-
-// src/core/edit.ts
-var EditRefused = class extends Error {
-};
-function shapeOf(node, marked) {
-  return {
-    type: node.type,
-    level: node.level,
-    // Code blocks are re-indented when moved, so compare them without indentation.
-    text: node.type === "code" || node.type === "table" || node.type === "math" ? node.text.split(/\r?\n|\r/).map((l) => l.trim()).join("\n").trim() : node.text.trim(),
-    checked: node.checked,
-    mark: node === marked,
-    children: node.children.map((c) => shapeOf(c, marked))
-  };
-}
-var bare = (shape) => [
-  shape.type,
-  shape.level,
-  shape.text,
-  shape.checked,
-  shape.children.map(bare)
-];
-function findMarked(shape, id = "0") {
-  if (shape.mark) return id;
-  for (let i = 0; i < shape.children.length; i++) {
-    const found = findMarked(shape.children[i], `${id}.${i}`);
-    if (found) return found;
-  }
-  return null;
-}
-function shapeAt(shape, id) {
-  return id.split(".").slice(1).reduce((s, n) => s.children[Number(n)], shape);
-}
-var parentId = (id) => id.slice(0, id.lastIndexOf("."));
-var indexOf = (id) => Number(id.slice(id.lastIndexOf(".") + 1));
-function get(doc, id) {
-  const node = doc.nodes.get(id);
-  if (!node || node.type === "root") throw new EditRefused("That node no longer exists");
-  return node;
-}
-function join(doc, lines) {
-  const ended = lines.map((l, i) => i < lines.length - 1 && !/[\r\n]$/.test(l) ? l + doc.eol : l).join("");
-  const had = doc.lines.length === 0 || /[\r\n]$/.test(doc.lines[doc.lines.length - 1]);
-  return had ? ended : ended.replace(/(\r\n|\n|\r)$/, "");
-}
-function verify(doc, lines, expected) {
-  const text2 = join(doc, lines);
-  const next = parse(text2);
-  const actual = JSON.stringify(bare(shapeOf(next.root)));
-  if (actual !== JSON.stringify(bare(expected)) || next.frontmatter.trimEnd() !== doc.frontmatter.trimEnd()) {
-    throw new EditRefused("This change cannot be written to Markdown without altering other content");
-  }
-  return { text: text2, id: findMarked(expected) };
-}
-var oneLine = (text2) => text2.replace(/\s*[\r\n]+\s*/g, " ").trim();
-function cleanLabel(text2) {
-  return oneLine(text2).replace(/^(\d{1,9})([.)])(?=\s|$)/, "$1\\$2").replace(/^(?=([-+*]|#{1,6})(\s|$)|>|```|~~~|([-*_])(\s*\3){2,}\s*$|=+\s*$|\[[ xX]\](\s|$))/, "\\");
-}
-function rename(source, id, label) {
-  const doc = parse(source);
-  const node = get(doc, id);
-  let text2 = cleanLabel(label);
-  const lines = [...doc.lines];
-  const first = lines[node.textStart];
-  const ending = first.slice(chomp(first).length);
-  if (node.type === "heading") {
-    const atx = /^([ \t]{0,3}#{1,6})([ \t]+|$)(.*?)([ \t]+#+)?([ \t]*)$/.exec(chomp(first).replace(/^\uFEFF/, ""));
-    if (atx) {
-      text2 = oneLine(label);
-      const bom = first.startsWith("\uFEFF") ? "\uFEFF" : "";
-      lines[node.start] = `${bom}${atx[1]} ${text2}${atx[4] ?? ""}${ending}`;
-    } else {
-      if (!text2) throw new EditRefused("A heading underlined with === or --- needs a title");
-      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text2 + ending);
-    }
-  } else if (node.type === "item") {
-    const onMarkerLine = node.textStart === node.start;
-    const prefix = onMarkerLine ? ITEM_PREFIX.exec(chomp(first))[0].replace(/([-*+.)\]])$/, "$1 ") : leading(first);
-    const written = onMarkerLine ? chomp(first).replace(ITEM_PREFIX, "") : chomp(first);
-    if (!node.text.startsWith(written.trim())) {
-      throw new EditRefused("Edit this item in the Markdown pane");
-    }
-    const count = node.text ? node.textEnd - node.textStart : 1;
-    lines.splice(node.textStart, count, prefix + text2 + ending);
-  } else {
-    throw new EditRefused("Edit code, tables and math in the Markdown pane");
-  }
-  const expected = shapeOf(doc.root, node);
-  shapeAt(expected, id).text = text2;
-  return verify(doc, lines, expected);
-}
-function toggleCheck(source, id) {
-  const doc = parse(source);
-  const node = get(doc, id);
-  if (node.checked === null) throw new EditRefused("This node has no checkbox");
-  const lines = [...doc.lines];
-  lines[node.start] = lines[node.start].replace(/\[[ xX]\]/, node.checked ? "[ ]" : "[x]");
-  const expected = shapeOf(doc.root, node);
-  shapeAt(expected, id).checked = !node.checked;
-  return verify(doc, lines, expected);
-}
-function cut(lines, start, end) {
-  if (start === 0 || isBlank(lines[start - 1])) {
-    while (isBlank(lines[end])) end++;
-  }
-  if (end >= lines.length) {
-    while (start > 0 && isBlank(lines[start - 1])) start--;
-  }
-  lines.splice(start, end - start);
-  return end - start;
-}
-function remove(source, id) {
-  const doc = parse(source);
-  const node = get(doc, id);
-  const lines = [...doc.lines];
-  cut(lines, node.start, node.end);
-  const expected = shapeOf(doc.root);
-  const siblings = shapeAt(expected, parentId(id)).children;
-  siblings.splice(indexOf(id), 1);
-  const next = siblings[Math.min(indexOf(id), siblings.length - 1)] ?? shapeAt(expected, parentId(id));
-  next.mark = true;
-  return verify(doc, lines, expected);
-}
-var isListLine = (line) => line !== void 0 && ITEM_PREFIX.test(chomp(line));
-var isHeadingLine = (line) => line !== void 0 && /^ {0,3}#{1,6}([ \t]|\r?$)/.test(chomp(line));
-function paste(doc, lines, at, block2, isList, loose) {
-  const out = block2.map((l) => /[\r\n]$/.test(l) ? l : l + doc.eol);
-  const before = lines[at - 1];
-  const after = lines[at];
-  if (at > 0 && !/[\r\n]$/.test(lines[at - 1])) lines[at - 1] += doc.eol;
-  const listNeighbour = (l) => isList && !loose && (isListLine(l) || isHeadingLine(l));
-  if (before !== void 0 && !isBlank(before) && !listNeighbour(before)) out.unshift(doc.eol);
-  if (after !== void 0 && !isBlank(after) && !listNeighbour(after)) out.push(doc.eol);
-  if (loose && after !== void 0 && isBlank(before) && isListLine(after)) out.push(doc.eol);
-  lines.splice(at, 0, ...out);
-}
-function isLoose(doc, node) {
-  const siblings = node?.parent?.children.filter((c) => c.type === "item") ?? [];
-  return siblings.some((c, i) => i > 0 && isBlank(doc.lines[c.start - 1]));
-}
-function nextMarker(marker) {
-  const ordered = /^(\d+)([.)])$/.exec(marker);
-  return ordered ? `${Number(ordered[1]) + 1}${ordered[2]}` : marker || "-";
-}
-function contentSlot(doc, parent) {
-  const firstHeading = parent.children.findIndex((c) => c.type === "heading");
-  const index = firstHeading < 0 ? parent.children.length : firstHeading;
-  const limit = firstHeading < 0 ? parent.end : parent.children[firstHeading].start;
-  const previous = parent.children[index - 1];
-  if (previous) return { index, line: previous.end };
-  let line = limit;
-  while (line > doc.bodyStart && isBlank(doc.lines[line - 1])) line--;
-  return { index, line };
-}
-var blank = (type, level, text2) => ({
-  type,
-  level,
-  text: text2,
-  checked: null,
-  children: [],
-  mark: true
-});
-function insert(doc, parent, after, label) {
-  const text2 = cleanLabel(label);
-  const headings = parent.children.filter((c) => c.type === "heading");
-  const items = parent.children.filter((c) => c.type === "item");
-  const container = parent.type === "heading" || parent.type === "root";
-  const asHeading = after ? after.type === "heading" : container && !items.length && headings.length > 0;
-  const lines = [...doc.lines];
-  const expected = shapeOf(doc.root);
-  const target = shapeAt(expected, parent.id);
-  if (asHeading) {
-    const sibling = after ?? headings[headings.length - 1];
-    const at2 = after ? after.end : parent.end;
-    const title = oneLine(label);
-    paste(doc, lines, at2, [`${"#".repeat(sibling.level)} ${title}`], false, false);
-    const index2 = after ? indexOf(after.id) + 1 : parent.children.length;
-    target.children.splice(index2, 0, blank("heading", sibling.level, title));
-    return verify(doc, lines, expected);
-  }
-  const model = after ?? items[items.length - 1];
-  let indent;
-  let marker;
-  let at;
-  let index;
-  if (model) {
-    indent = model.indent;
-    marker = nextMarker(model.marker);
-    at = model.end;
-    index = indexOf(model.id) + 1;
-  } else if (parent.type === "item") {
-    indent = parent.contentCol;
-    marker = /^\d/.test(parent.marker) ? "1." : parent.marker;
-    at = parent.end;
-    index = parent.children.length;
-  } else {
-    const slot = contentSlot(doc, parent);
-    indent = 0;
-    marker = "-";
-    at = slot.line;
-    index = slot.index;
-  }
-  const box = model && model.checked !== null ? "[ ] " : "";
-  paste(doc, lines, at, [`${" ".repeat(indent)}${marker} ${box}${text2}`], true, isLoose(doc, model));
-  const shape = blank("item", 0, text2);
-  if (box) shape.checked = false;
-  target.children.splice(index, 0, shape);
-  return verify(doc, lines, expected);
-}
-function addChild(source, id, label = "New node") {
-  const doc = parse(source);
-  const parent = doc.nodes.get(id);
-  if (!parent || !["root", "heading", "item"].includes(parent.type)) {
-    throw new EditRefused("Only headings and list items can have children");
-  }
-  return insert(doc, parent, null, label);
-}
-function addSibling(source, id, label = "New node") {
-  const doc = parse(source);
-  const node = get(doc, id);
-  if (node.type !== "heading" && node.type !== "item") {
-    throw new EditRefused("Add siblings next to headings and list items");
-  }
-  return insert(doc, node.parent, node, label);
-}
-function reindent(block2, from, to) {
-  if (from === to) return block2;
-  return block2.map((line) => {
-    if (isBlank(line)) return line;
-    const space = leading(line);
-    return " ".repeat(Math.max(0, columns(space) - from + to)) + line.slice(space.length);
-  });
-}
-function relevel(block2, node, delta) {
-  if (!delta) return block2;
-  const out = [...block2];
-  const visit3 = (heading2) => {
-    heading2.children.forEach((c) => c.type === "heading" && visit3(c));
-    const level = heading2.level + delta;
-    if (level < 1 || level > 6) throw new EditRefused("Markdown only has heading levels 1 to 6");
-    const at = heading2.start - node.start;
-    const line = out[at];
-    if (/^\uFEFF?[ \t]{0,3}#/.test(line)) {
-      out[at] = line.replace(/#{1,6}/, "#".repeat(level));
-    } else {
-      const end = heading2.textEnd - node.start;
-      out.splice(at, end - at, `${"#".repeat(level)} ${heading2.text}${/\r?\n$/.exec(out[end - 1])?.[0] ?? ""}`);
-    }
-  };
-  const later = (heading2) => [...heading2.children].reverse().forEach((c) => {
-    if (c.type === "heading") {
-      later(c);
-      visit3({ ...c, children: [] });
-    }
-  });
-  later(node);
-  visit3({ ...node, children: [] });
-  return out;
-}
-function shiftLevels(shape, delta) {
-  if (shape.type !== "heading") return;
-  shape.level += delta;
-  shape.children.forEach((c) => shiftLevels(c, delta));
-}
-function move(source, id, targetId, position) {
-  const doc = parse(source);
-  const node = get(doc, id);
-  const target = doc.nodes.get(targetId);
-  if (!target || targetId === id || targetId.startsWith(`${id}.`)) {
-    throw new EditRefused("A node cannot move into itself");
-  }
-  if (position !== "child" && target.type === "root") throw new EditRefused("The root has no siblings");
-  const parent = position === "child" ? target : target.parent;
-  if (!["root", "heading", "item"].includes(parent.type)) {
-    throw new EditRefused("Only headings and list items can have children");
-  }
-  let at;
-  let index;
-  let level = 0;
-  let indent = 0;
-  if (node.type === "heading") {
-    if (parent.type === "item") throw new EditRefused("A heading cannot go inside a list item");
-    if (position !== "child" && target.type !== "heading") {
-      throw new EditRefused("A heading can only sit next to another heading");
-    }
-    level = position === "child" ? parent.children.find((c) => c.type === "heading" && c !== node)?.level ?? parent.level + 1 : target.level;
-    at = position === "before" ? target.start : target.end;
-    index = position === "child" ? parent.children.length : indexOf(target.id) + (position === "after" ? 1 : 0);
-  } else if (position === "child") {
-    const model = parent.children.find((c) => c.type === "item" && c !== node);
-    if (parent.type === "item") {
-      indent = model?.indent ?? parent.contentCol;
-      at = parent.end;
-      index = parent.children.length;
-    } else {
-      indent = model?.indent ?? 0;
-      const slot = contentSlot(doc, parent);
-      at = slot.line;
-      index = slot.index;
-    }
-  } else {
-    if (target.type === "heading") throw new EditRefused("Drop onto a heading, not next to it");
-    indent = target.indent;
-    at = position === "before" ? target.start : target.end;
-    index = indexOf(target.id) + (position === "after" ? 1 : 0);
-  }
-  if (at > node.start && at < node.end) at = node.end;
-  const expected = shapeOf(doc.root, node);
-  const from = shapeAt(expected, parentId(id));
-  const to = shapeAt(expected, parent.id);
-  const moved = from.children.splice(indexOf(id), 1)[0];
-  if (from === to && indexOf(id) < index) index--;
-  to.children.splice(index, 0, moved);
-  if (node.type === "heading") shiftLevels(moved, level - node.level);
-  let block2 = doc.lines.slice(node.start, node.end);
-  block2 = node.type === "heading" ? relevel(block2, node, level - node.level) : reindent(block2, node.indent, indent);
-  const lines = [...doc.lines];
-  const isList = node.type === "item";
-  const loose = isList && (isLoose(doc, node) || isLoose(doc, target.type === "item" ? target : void 0));
-  if (at === node.start || at === node.end) {
-    lines.splice(node.start, node.end - node.start, ...block2);
-  } else if (at > node.end) {
-    paste(doc, lines, at, block2, isList, loose);
-    cut(lines, node.start, node.end);
-  } else {
-    cut(lines, node.start, node.end);
-    paste(doc, lines, at, block2, isList, loose);
-  }
-  return verify(doc, lines, expected);
-}
-function moveStep(source, id, direction) {
-  const node = get(parse(source), id);
-  const sibling = node.parent.children[indexOf(id) + direction];
-  if (!sibling) throw new EditRefused("Already at the end");
-  return move(source, id, sibling.id, direction < 0 ? "before" : "after");
-}
-function indentNode(source, id) {
-  const node = get(parse(source), id);
-  const previous = node.parent.children[indexOf(id) - 1];
-  if (!previous) throw new EditRefused("Nothing above to indent under");
-  return move(source, id, previous.id, "child");
-}
-function outdentNode(source, id) {
-  const node = get(parse(source), id);
-  const parent = node.parent;
-  if (parent.type === "root" || node.type !== "heading" && parent.type !== "item") {
-    throw new EditRefused("Cannot outdent further");
-  }
-  return move(source, id, parent.id, "after");
-}
-
-// src/core/layout.ts
-var GAP_X = 56;
-var GAP_Y = 10;
-var weight = (node) => node.children.length ? node.children.reduce((sum, c) => sum + weight(c), 0) : 1;
-function splitBranches(branches) {
-  const weights = branches.map(weight);
-  const total = weights.reduce((a, b) => a + b, 0);
-  let best = branches.length;
-  let bestScore = Infinity;
-  let right = 0;
-  for (let k = 1; k <= branches.length; k++) {
-    right += weights[k - 1];
-    const score = Math.max(right, total - right);
-    if (score < bestScore) {
-      best = k;
-      bestScore = score;
-    }
-  }
-  return best;
-}
-function layout(root, mode) {
-  const heights = /* @__PURE__ */ new Map();
-  const stack = (nodes) => nodes.reduce((sum, c) => sum + height(c), 0) + GAP_Y * Math.max(0, nodes.length - 1);
-  const height = (node) => {
-    let value = heights.get(node);
-    if (value === void 0) {
-      value = Math.max(node.h, node.folded ? 0 : stack(node.children));
-      heights.set(node, value);
-    }
-    return value;
-  };
-  const placed = [];
-  const centre = { node: root, parent: null, side: 0, x: -root.w / 2, y: -root.h / 2 };
-  placed.push(centre);
-  const column = (nodes, parent, side) => {
-    let top = parent.y + parent.node.h / 2 - stack(nodes) / 2;
-    for (const node of nodes) {
-      const x = side === 1 ? parent.x + parent.node.w + GAP_X : parent.x - GAP_X - node.w;
-      const item = { node, parent, side, x, y: top + (height(node) - node.h) / 2 };
-      placed.push(item);
-      if (!node.folded && node.children.length) column(node.children, item, side);
-      top += height(node) + GAP_Y;
-    }
-  };
-  if (!root.folded) {
-    const k = mode === "two-sided" ? splitBranches(root.children) : root.children.length;
-    column(root.children.slice(0, k), centre, 1);
-    column(root.children.slice(k), centre, -1);
-  }
-  return placed;
-}
-function linkPath(child) {
-  const parent = child.parent;
-  const x1 = child.side === 1 ? parent.x + parent.node.w : parent.x;
-  const x2 = child.side === 1 ? child.x : child.x + child.node.w;
-  const y1 = parent.side === 0 ? parent.y + parent.node.h / 2 : parent.y + parent.node.h;
-  const y2 = child.y + child.node.h;
-  const mid = (x1 + x2) / 2;
-  return `M${x1},${y1}C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
-}
-function bounds(placed) {
-  const pad = 12;
-  const x = Math.min(...placed.map((p) => p.x)) - pad;
-  const y = Math.min(...placed.map((p) => p.y)) - pad;
-  return {
-    x,
-    y,
-    width: Math.max(...placed.map((p) => p.x + p.node.w)) + pad - x,
-    height: Math.max(...placed.map((p) => p.y + p.node.h)) + pad - y
-  };
-}
-
-// node_modules/node-diff3/dist/js/diff3.mjs
-function LCS(buffer1, buffer2) {
-  let prefixEnd = { buffer1index: -1, buffer2index: -1, chain: null };
-  const maxPrefix = Math.min(buffer1.length, buffer2.length);
-  for (let p = 0; p < maxPrefix && buffer1[p] === buffer2[p]; p++) {
-    prefixEnd = { buffer1index: p, buffer2index: p, chain: prefixEnd };
-  }
-  const prefixLength = prefixEnd.buffer1index + 1;
-  const SMALL_CLASS = 16;
-  const equivalenceClasses = /* @__PURE__ */ new Map();
-  const largeClasses = [];
-  for (let j = prefixLength; j < buffer2.length; j++) {
-    const item = buffer2[j];
-    const indices = equivalenceClasses.get(item);
-    if (indices) {
-      indices.push(j);
-      if (indices.length === SMALL_CLASS + 1) {
-        largeClasses.push(indices);
-      }
-    } else {
-      equivalenceClasses.set(item, [j]);
-    }
-  }
-  const taken = new Uint8Array(buffer2.length);
-  const slotOf = new Int32Array(buffer2.length).fill(-1);
-  const slotStart = /* @__PURE__ */ new Map();
-  let slotCount = 0;
-  for (const indices of largeClasses) {
-    slotStart.set(indices, slotCount);
-    for (let k = 0; k < indices.length; k++) {
-      slotOf[indices[k]] = slotCount + k;
-    }
-    slotCount += indices.length;
-  }
-  let size = 1;
-  while (size < slotCount)
-    size <<= 1;
-  const free = new Int32Array(2 * size);
-  free.fill(1, size, size + slotCount);
-  for (let k = size - 1; k > 0; k--) {
-    free[k] = free[2 * k] + free[2 * k + 1];
-  }
-  function nextFreeSlot(slot) {
-    if (slot >= slotCount)
-      return -1;
-    let k = slot + size;
-    while (free[k] === 0) {
-      while (k & 1)
-        k >>= 1;
-      if (k === 0)
-        return -1;
-      k++;
-    }
-    while (k < size) {
-      k = free[2 * k] ? 2 * k : 2 * k + 1;
-    }
-    return k - size;
-  }
-  function setTaken(j, isTaken) {
-    taken[j] = isTaken ? 1 : 0;
-    const slot = slotOf[j];
-    if (slot < 0)
-      return;
-    const delta = isTaken ? -1 : 1;
-    for (let k = slot + size; k > 0; k >>= 1) {
-      free[k] += delta;
-    }
-  }
-  function setCandidate(r, c) {
-    const old = candidates[r];
-    if (old === c)
-      return;
-    if (old)
-      setTaken(old.buffer2index, false);
-    setTaken(c.buffer2index, true);
-    candidates[r] = c;
-  }
-  const candidates = [prefixEnd];
-  for (let i = prefixLength; i < buffer1.length; i++) {
-    const item = buffer1[i];
-    const indices = equivalenceClasses.get(item);
-    if (!indices)
-      continue;
-    const start = indices.length > SMALL_CLASS ? slotStart.get(indices) : -1;
-    let r = 0;
-    let c = candidates[0];
-    let k = 0;
-    while (true) {
-      const after = candidates[r].buffer2index;
-      let lo = k;
-      let hi = indices.length;
-      while (lo < hi) {
-        const mid = lo + hi >>> 1;
-        if (indices[mid] <= after) {
-          lo = mid + 1;
-        } else {
-          hi = mid;
-        }
-      }
-      if (start < 0) {
-        while (lo < indices.length && taken[indices[lo]])
-          lo++;
-        if (lo === indices.length)
-          break;
-        k = lo;
-      } else {
-        const slot = nextFreeSlot(start + lo);
-        if (slot === -1 || slot >= start + indices.length)
-          break;
-        k = slot - start;
-      }
-      const j = indices[k];
-      lo = r + 1;
-      hi = candidates.length;
-      while (lo < hi) {
-        const mid = lo + hi >>> 1;
-        if (candidates[mid].buffer2index < j) {
-          lo = mid + 1;
-        } else {
-          hi = mid;
-        }
-      }
-      const s = lo - 1;
-      const newCandidate = { buffer1index: i, buffer2index: j, chain: candidates[s] };
-      setCandidate(r, c);
-      r = s + 1;
-      c = newCandidate;
-      if (r === candidates.length) {
-        break;
-      }
-      k++;
-    }
-    setCandidate(r, c);
-  }
-  return candidates[candidates.length - 1];
-}
-function diffIndices(buffer1, buffer2) {
-  const lcs = LCS(buffer1, buffer2);
-  const result = [];
-  let tail1 = buffer1.length;
-  let tail2 = buffer2.length;
-  for (let candidate = lcs; candidate !== null; candidate = candidate.chain) {
-    const mismatchLength1 = tail1 - candidate.buffer1index - 1;
-    const mismatchLength2 = tail2 - candidate.buffer2index - 1;
-    tail1 = candidate.buffer1index;
-    tail2 = candidate.buffer2index;
-    if (mismatchLength1 || mismatchLength2) {
-      result.push({
-        buffer1: [tail1 + 1, mismatchLength1],
-        buffer1Content: buffer1.slice(tail1 + 1, tail1 + 1 + mismatchLength1),
-        buffer2: [tail2 + 1, mismatchLength2],
-        buffer2Content: buffer2.slice(tail2 + 1, tail2 + 1 + mismatchLength2)
-      });
-    }
-  }
-  result.reverse();
-  return result;
-}
-function diff3MergeRegions(a, o, b) {
-  const hunks = [];
-  function addHunk(h, ab) {
-    hunks.push({
-      ab,
-      oStart: h.buffer1[0],
-      oLength: h.buffer1[1],
-      abStart: h.buffer2[0],
-      abLength: h.buffer2[1]
-    });
-  }
-  diffIndices(o, a).forEach((item) => addHunk(item, "a"));
-  diffIndices(o, b).forEach((item) => addHunk(item, "b"));
-  hunks.sort((x, y) => x.oStart - y.oStart);
-  const results = [];
-  let currOffset = 0;
-  function advanceTo(endOffset) {
-    if (endOffset > currOffset) {
-      results.push({
-        stable: true,
-        buffer: "o",
-        bufferStart: currOffset,
-        bufferLength: endOffset - currOffset,
-        bufferContent: o.slice(currOffset, endOffset)
-      });
-      currOffset = endOffset;
-    }
-  }
-  let hunkIndex = 0;
-  while (hunkIndex < hunks.length) {
-    const hunk = hunks[hunkIndex++];
-    const regionStart = hunk.oStart;
-    let regionEnd = hunk.oStart + hunk.oLength;
-    const regionHunks = [hunk];
-    advanceTo(regionStart);
-    while (hunkIndex < hunks.length) {
-      const nextHunk = hunks[hunkIndex];
-      const nextHunkStart = nextHunk.oStart;
-      if (nextHunkStart > regionEnd)
-        break;
-      regionEnd = Math.max(regionEnd, nextHunkStart + nextHunk.oLength);
-      regionHunks.push(nextHunk);
-      hunkIndex++;
-    }
-    if (regionHunks.length === 1) {
-      if (hunk.abLength > 0) {
-        const buffer = hunk.ab === "a" ? a : b;
-        results.push({
-          stable: true,
-          buffer: hunk.ab,
-          bufferStart: hunk.abStart,
-          bufferLength: hunk.abLength,
-          bufferContent: buffer.slice(hunk.abStart, hunk.abStart + hunk.abLength)
-        });
-      }
-    } else {
-      const bounds2 = {
-        a: [a.length, -1, o.length, -1],
-        b: [b.length, -1, o.length, -1]
-      };
-      for (const regionHunk of regionHunks) {
-        const oStart = regionHunk.oStart;
-        const oEnd = oStart + regionHunk.oLength;
-        const abStart = regionHunk.abStart;
-        const abEnd = abStart + regionHunk.abLength;
-        const bound = bounds2[regionHunk.ab];
-        bound[0] = Math.min(abStart, bound[0]);
-        bound[1] = Math.max(abEnd, bound[1]);
-        bound[2] = Math.min(oStart, bound[2]);
-        bound[3] = Math.max(oEnd, bound[3]);
-      }
-      const aStart = bounds2.a[0] + (regionStart - bounds2.a[2]);
-      const aEnd = bounds2.a[1] + (regionEnd - bounds2.a[3]);
-      const bStart = bounds2.b[0] + (regionStart - bounds2.b[2]);
-      const bEnd = bounds2.b[1] + (regionEnd - bounds2.b[3]);
-      results.push({
-        stable: false,
-        aStart,
-        aLength: aEnd - aStart,
-        aContent: a.slice(aStart, aEnd),
-        oStart: regionStart,
-        oLength: regionEnd - regionStart,
-        oContent: o.slice(regionStart, regionEnd),
-        bStart,
-        bLength: bEnd - bStart,
-        bContent: b.slice(bStart, bEnd)
-      });
-    }
-    currOffset = regionEnd;
-  }
-  advanceTo(o.length);
-  return results;
-}
-function pushAll(target, items) {
-  for (const item of items) {
-    target.push(item);
-  }
-}
-function toArray(buffer, separator) {
-  return typeof buffer === "string" ? buffer.split(separator) : buffer;
-}
-function diff3Merge(a, o, b, options) {
-  const defaults = {
-    excludeFalseConflicts: true,
-    stringSeparator: /\s+/
-  };
-  const opts = { ...defaults, ...options };
-  const regions = diff3MergeRegions(toArray(a, opts.stringSeparator), toArray(o, opts.stringSeparator), toArray(b, opts.stringSeparator));
-  const results = [];
-  let okBuffer = [];
-  function flushOk() {
-    if (okBuffer.length) {
-      results.push({ ok: okBuffer });
-    }
-    okBuffer = [];
-  }
-  function isFalseConflict(a2, b2) {
-    if (a2.length !== b2.length)
-      return false;
-    for (let i = 0; i < a2.length; i++) {
-      if (a2[i] !== b2[i])
-        return false;
-    }
-    return true;
-  }
-  regions.forEach((region) => {
-    if (region.stable) {
-      pushAll(okBuffer, region.bufferContent);
-    } else {
-      if (opts.excludeFalseConflicts && isFalseConflict(region.aContent, region.bContent)) {
-        pushAll(okBuffer, region.aContent);
-      } else {
-        flushOk();
-        results.push({
-          conflict: {
-            a: region.aContent,
-            aIndex: region.aStart,
-            o: region.oContent,
-            oIndex: region.oStart,
-            b: region.bContent,
-            bIndex: region.bStart
-          }
-        });
-      }
-    }
-  });
-  flushOk();
-  return results;
-}
-
-// src/core/merge.ts
-function mergeText(base2, outside, mine) {
-  if (mine === base2 || mine === outside) return outside;
-  if (outside === base2) return mine;
-  return diff3Merge(splitLines(outside), splitLines(base2), splitLines(mine), { excludeFalseConflicts: true }).flatMap((part) => part.ok ?? part.conflict.a).join("");
-}
-function textChange(before, after) {
-  let from = 0;
-  const max = Math.min(before.length, after.length);
-  while (from < max && before[from] === after[from]) from++;
-  let tail = 0;
-  while (tail < max - from && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
-  return { from, to: before.length - tail, insert: after.slice(from, after.length - tail) };
 }
 
 // node_modules/yaml/browser/dist/nodes/identity.js
@@ -23858,11 +23170,11 @@ function getTags(customTags, schemaName, addMergeTag) {
 // node_modules/yaml/browser/dist/schema/Schema.js
 var sortMapEntriesByKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
 var Schema = class _Schema {
-  constructor({ compat, customTags, merge: merge2, resolveKnownTags, schema: schema4, sortMapEntries, toStringDefaults }) {
+  constructor({ compat, customTags, merge: merge3, resolveKnownTags, schema: schema4, sortMapEntries, toStringDefaults }) {
     this.compat = Array.isArray(compat) ? getTags(compat, "compat") : compat ? getTags(null, compat) : null;
     this.name = typeof schema4 === "string" && schema4 || "core";
     this.knownTags = resolveKnownTags ? coreKnownTags : {};
-    this.tags = getTags(customTags, this.name, merge2);
+    this.tags = getTags(customTags, this.name, merge3);
     this.toStringOptions = toStringDefaults ?? null;
     Object.defineProperty(this, MAP, { value: map2 });
     Object.defineProperty(this, SCALAR, { value: string });
@@ -24233,8 +23545,8 @@ var Document = class _Document {
     return stringifyDocument(this, options);
   }
 };
-function assertCollection(contents) {
-  if (isCollection(contents))
+function assertCollection(contents2) {
+  if (isCollection(contents2))
     return true;
   throw new Error("Expected a YAML collection as document contents");
 }
@@ -27325,13 +26637,1261 @@ function parse2(src, reviver, options) {
   return doc.toJS(Object.assign({ reviver: _reviver }, options));
 }
 
+// src/core/markers.ts
+var FLAGS = [
+  { icon: "🚩", name: "Red" },
+  { icon: "🟠", name: "Orange" },
+  { icon: "🟡", name: "Yellow" },
+  { icon: "🟢", name: "Green" },
+  { icon: "🔵", name: "Blue" },
+  { icon: "🟣", name: "Purple" }
+];
+var PRIORITIES = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣"];
+var ICONS = [
+  { icon: "✅", name: "Done" },
+  { icon: "⏳", name: "In progress" },
+  { icon: "⚠️", name: "Warning" },
+  { icon: "❓", name: "Question" },
+  { icon: "🔥", name: "Urgent" },
+  { icon: "⭐", name: "Star" },
+  { icon: "💡", name: "Idea" },
+  { icon: "📌", name: "Pin" },
+  { icon: "🎯", name: "Goal" },
+  { icon: "🐞", name: "Bug" },
+  { icon: "📅", name: "Schedule" },
+  { icon: "👤", name: "Owner" }
+];
+var bare = (icon) => icon.replace(/\uFE0F/g, "");
+var KNOWN = [...FLAGS.map((f) => f.icon), ...PRIORITIES, ...ICONS.map((i) => i.icon)];
+var MARKER = new RegExp(`^(${KNOWN.map((icon) => [...bare(icon)].join("\\uFE0F?")).join("|")})\\uFE0F?[ \\t]*`, "u");
+var NUMBER = /^(\d{1,3})\.(?:[ \t]+|$)/;
+function splitLabel(text2, heading2 = false) {
+  const label = { number: null, flag: null, priority: null, icons: [], rest: text2 };
+  const number = heading2 ? NUMBER.exec(label.rest) : null;
+  if (number) {
+    label.number = number[1];
+    label.rest = label.rest.slice(number[0].length);
+  }
+  for (let found = MARKER.exec(label.rest); found; found = MARKER.exec(label.rest)) {
+    const icon = KNOWN.find((k) => bare(k) === bare(found[1]));
+    const isFlag = FLAGS.some((f) => f.icon === icon);
+    const isPriority = PRIORITIES.includes(icon);
+    if (isFlag && label.flag || isPriority && label.priority) break;
+    if (isFlag) label.flag = icon;
+    else if (isPriority) label.priority = icon;
+    else label.icons.push(icon);
+    label.rest = label.rest.slice(found[0].length);
+  }
+  return label;
+}
+function joinLabel(label) {
+  return [label.number && `${label.number}.`, label.flag, label.priority, ...label.icons, label.rest].filter(Boolean).join(" ");
+}
+
+// src/core/edit.ts
+var EditRefused = class extends Error {
+};
+function shapeOf(node, marked) {
+  return {
+    type: node.type,
+    level: node.level,
+    // Code blocks are re-indented when moved, so compare them without indentation.
+    text: node.type === "code" || node.type === "table" || node.type === "math" ? node.text.split(/\r?\n|\r/).map((l) => l.trim()).join("\n").trim() : node.text.trim(),
+    checked: node.checked,
+    color: node.color,
+    mark: node === marked,
+    children: node.children.map((c) => shapeOf(c, marked))
+  };
+}
+var bare2 = (shape) => [
+  shape.type,
+  shape.level,
+  shape.text,
+  shape.checked,
+  shape.color,
+  shape.children.map(bare2)
+];
+function findMarked(shape, id = "0") {
+  if (shape.mark) return id;
+  for (let i = 0; i < shape.children.length; i++) {
+    const found = findMarked(shape.children[i], `${id}.${i}`);
+    if (found) return found;
+  }
+  return null;
+}
+function shapeAt(shape, id) {
+  return id.split(".").slice(1).reduce((s, n) => s.children[Number(n)], shape);
+}
+var parentId = (id) => id.slice(0, id.lastIndexOf("."));
+var indexOf = (id) => Number(id.slice(id.lastIndexOf(".") + 1));
+function get(doc, id) {
+  const node = doc.nodes.get(id);
+  if (!node || node.type === "root") throw new EditRefused("That node no longer exists");
+  return node;
+}
+function join(doc, lines) {
+  const ended = lines.map((l, i) => i < lines.length - 1 && !/[\r\n]$/.test(l) ? l + doc.eol : l).join("");
+  const had = doc.lines.length === 0 || /[\r\n]$/.test(doc.lines[doc.lines.length - 1]);
+  return had ? ended : ended.replace(/(\r\n|\n|\r)$/, "");
+}
+function verify(doc, lines, expected) {
+  const text2 = join(doc, lines);
+  const next = parse(text2);
+  const actual = JSON.stringify(bare2(shapeOf(next.root)));
+  if (actual !== JSON.stringify(bare2(expected)) || next.frontmatter.trimEnd() !== doc.frontmatter.trimEnd()) {
+    throw new EditRefused("This change cannot be written to Markdown without altering other content");
+  }
+  return { text: text2, id: findMarked(expected) };
+}
+var oneLine = (text2) => text2.replace(/\s*[\r\n]+\s*/g, " ").trim();
+function escapeStart(text2) {
+  return text2.replace(/^(\d{1,9})([.)])(?=\s|$)/, "$1\\$2").replace(/^(?=([-+*]|#{1,6})(\s|$)|>|```|~~~|([-*_])(\s*\3){2,}\s*$|=+\s*$|\[[ xX]\](\s|$))/, "\\");
+}
+function cleanLabel(text2) {
+  return escapeStart(oneLine(text2));
+}
+function rename(source, id, label) {
+  const doc = parse(source);
+  const node = get(doc, id);
+  let text2 = cleanLabel(label);
+  const lines = [...doc.lines];
+  const first = lines[node.textStart];
+  const ending = first.slice(chomp(first).length);
+  if (node.type === "heading") {
+    const atx = /^([ \t]{0,3}#{1,6})([ \t]+|$)(.*?)([ \t]+#+)?([ \t]*)$/.exec(chomp(first).replace(/^\uFEFF/, ""));
+    if (atx) {
+      text2 = oneLine(label);
+      const bom = first.startsWith("\uFEFF") ? "\uFEFF" : "";
+      lines[node.start] = `${bom}${atx[1]} ${text2}${text2 ? colorComment(node.color) : ""}${atx[4] ?? ""}${ending}`;
+    } else {
+      if (!text2) throw new EditRefused("A heading underlined with === or --- needs a title");
+      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text2 + colorComment(node.color) + ending);
+    }
+  } else if (node.type === "item") {
+    const onMarkerLine = node.textStart === node.start;
+    const prefix = onMarkerLine ? ITEM_PREFIX.exec(chomp(first))[0].replace(/([-*+.)\]])$/, "$1 ") : leading(first);
+    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, "") : chomp(first)).replace(COLOR_COMMENT, "");
+    if (!node.text.startsWith(written.trim())) {
+      throw new EditRefused("Edit this item in the Markdown pane");
+    }
+    const count = node.text ? node.textEnd - node.textStart : 1;
+    lines.splice(node.textStart, count, prefix + text2 + (text2 ? colorComment(node.color) : "") + ending);
+  } else {
+    throw new EditRefused("Edit code, tables and math in the Markdown pane");
+  }
+  const expected = shapeOf(doc.root, node);
+  shapeAt(expected, id).text = text2;
+  if (!text2) shapeAt(expected, id).color = null;
+  return verify(doc, lines, expected);
+}
+function toggleCheck(source, id) {
+  const doc = parse(source);
+  const node = get(doc, id);
+  if (node.checked === null) throw new EditRefused("This node has no checkbox");
+  const lines = [...doc.lines];
+  lines[node.start] = lines[node.start].replace(/\[[ xX]\]/, node.checked ? "[ ]" : "[x]");
+  const expected = shapeOf(doc.root, node);
+  shapeAt(expected, id).checked = !node.checked;
+  return verify(doc, lines, expected);
+}
+function cut(lines, start, end) {
+  if (start === 0 || isBlank(lines[start - 1])) {
+    while (isBlank(lines[end])) end++;
+  }
+  if (end >= lines.length) {
+    while (start > 0 && isBlank(lines[start - 1])) start--;
+  }
+  lines.splice(start, end - start);
+  return end - start;
+}
+function remove(source, id) {
+  const doc = parse(source);
+  const node = get(doc, id);
+  const lines = [...doc.lines];
+  cut(lines, node.start, node.end);
+  const expected = shapeOf(doc.root);
+  const siblings = shapeAt(expected, parentId(id)).children;
+  siblings.splice(indexOf(id), 1);
+  const next = siblings[Math.min(indexOf(id), siblings.length - 1)] ?? shapeAt(expected, parentId(id));
+  next.mark = true;
+  return verify(doc, lines, expected);
+}
+var isListLine = (line) => line !== void 0 && ITEM_PREFIX.test(chomp(line));
+var isHeadingLine = (line) => line !== void 0 && /^ {0,3}#{1,6}([ \t]|\r?$)/.test(chomp(line));
+function paste(doc, lines, at, block2, isList, loose, endsList = isList) {
+  const out = block2.map((l) => /[\r\n]$/.test(l) ? l : l + doc.eol);
+  const before = lines[at - 1];
+  const after = lines[at];
+  if (at > 0 && !/[\r\n]$/.test(lines[at - 1])) lines[at - 1] += doc.eol;
+  const listNeighbour = (l, list2) => list2 && !loose && (isListLine(l) || isHeadingLine(l));
+  if (before !== void 0 && !isBlank(before) && !listNeighbour(before, isList)) out.unshift(doc.eol);
+  if (after !== void 0 && !isBlank(after) && !listNeighbour(after, endsList)) out.push(doc.eol);
+  if (loose && after !== void 0 && isBlank(before) && isListLine(after)) out.push(doc.eol);
+  lines.splice(at, 0, ...out);
+}
+function isLoose(doc, node) {
+  const siblings = node?.parent?.children.filter((c) => c.type === "item") ?? [];
+  return siblings.some((c, i) => i > 0 && isBlank(doc.lines[c.start - 1]));
+}
+function nextMarker(marker) {
+  const ordered = /^(\d+)([.)])$/.exec(marker);
+  return ordered ? `${Number(ordered[1]) + 1}${ordered[2]}` : marker || "-";
+}
+function contentSlot(doc, parent) {
+  const firstHeading = parent.children.findIndex((c) => c.type === "heading");
+  const index = firstHeading < 0 ? parent.children.length : firstHeading;
+  const limit = firstHeading < 0 ? parent.end : parent.children[firstHeading].start;
+  const previous = parent.children[index - 1];
+  if (previous) return { index, line: previous.end };
+  let line = limit;
+  while (line > doc.bodyStart && isBlank(doc.lines[line - 1])) line--;
+  return { index, line };
+}
+var blank = (type, level, text2) => ({
+  type,
+  level,
+  text: text2,
+  checked: null,
+  color: null,
+  children: [],
+  mark: true
+});
+function insert(doc, parent, after, label) {
+  const text2 = cleanLabel(label);
+  const headings = parent.children.filter((c) => c.type === "heading");
+  const items = parent.children.filter((c) => c.type === "item");
+  const container = parent.type === "heading" || parent.type === "root";
+  const asHeading = after ? after.type === "heading" : container && !items.length && headings.length > 0;
+  const lines = [...doc.lines];
+  const expected = shapeOf(doc.root);
+  const target = shapeAt(expected, parent.id);
+  if (asHeading) {
+    const sibling = after ?? headings[headings.length - 1];
+    const at2 = after ? after.end : parent.end;
+    const title = oneLine(label);
+    paste(doc, lines, at2, [`${"#".repeat(sibling.level)} ${title}`], false, false);
+    const index2 = after ? indexOf(after.id) + 1 : parent.children.length;
+    target.children.splice(index2, 0, blank("heading", sibling.level, title));
+    return verify(doc, lines, expected);
+  }
+  const model = after ?? items[items.length - 1];
+  let indent;
+  let marker;
+  let at;
+  let index;
+  if (model) {
+    indent = model.indent;
+    marker = nextMarker(model.marker);
+    at = model.end;
+    index = indexOf(model.id) + 1;
+  } else if (parent.type === "item") {
+    indent = parent.contentCol;
+    marker = /^\d/.test(parent.marker) ? "1." : parent.marker;
+    at = parent.end;
+    index = parent.children.length;
+  } else {
+    const slot = contentSlot(doc, parent);
+    indent = 0;
+    marker = "-";
+    at = slot.line;
+    index = slot.index;
+  }
+  const box = model && model.checked !== null ? "[ ] " : "";
+  paste(doc, lines, at, [`${" ".repeat(indent)}${marker} ${box}${text2}`], true, isLoose(doc, model));
+  const shape = blank("item", 0, text2);
+  if (box) shape.checked = false;
+  target.children.splice(index, 0, shape);
+  return verify(doc, lines, expected);
+}
+function addChild(source, id, label = "New node") {
+  const doc = parse(source);
+  const parent = doc.nodes.get(id);
+  if (!parent || !["root", "heading", "item"].includes(parent.type)) {
+    throw new EditRefused("Only headings and list items can have children");
+  }
+  return insert(doc, parent, null, label);
+}
+function addSibling(source, id, label = "New node") {
+  const doc = parse(source);
+  const node = get(doc, id);
+  if (node.type !== "heading" && node.type !== "item") {
+    throw new EditRefused("Add siblings next to headings and list items");
+  }
+  return insert(doc, node.parent, node, label);
+}
+function reindent(block2, from, to) {
+  if (from === to) return block2;
+  return block2.map((line) => {
+    if (isBlank(line)) return line;
+    const space = leading(line);
+    return " ".repeat(Math.max(0, columns(space) - from + to)) + line.slice(space.length);
+  });
+}
+function relevel(block2, node, delta) {
+  if (!delta) return block2;
+  const out = [...block2];
+  const visit3 = (heading2) => {
+    heading2.children.forEach((c) => c.type === "heading" && visit3(c));
+    const level = heading2.level + delta;
+    if (level < 1 || level > 6) throw new EditRefused("Markdown only has heading levels 1 to 6");
+    const at = heading2.start - node.start;
+    const line = out[at];
+    if (/^\uFEFF?[ \t]{0,3}#/.test(line)) {
+      out[at] = line.replace(/#{1,6}/, "#".repeat(level));
+    } else {
+      const end = heading2.textEnd - node.start;
+      out.splice(at, end - at, `${"#".repeat(level)} ${heading2.text}${colorComment(heading2.color)}${/\r?\n$/.exec(out[end - 1])?.[0] ?? ""}`);
+    }
+  };
+  const later = (heading2) => [...heading2.children].reverse().forEach((c) => {
+    if (c.type === "heading") {
+      later(c);
+      visit3({ ...c, children: [] });
+    }
+  });
+  later(node);
+  visit3({ ...node, children: [] });
+  return out;
+}
+function shiftLevels(shape, delta) {
+  if (shape.type !== "heading") return;
+  shape.level += delta;
+  shape.children.forEach((c) => shiftLevels(c, delta));
+}
+function move(source, id, targetId, position) {
+  const doc = parse(source);
+  const node = get(doc, id);
+  const target = doc.nodes.get(targetId);
+  if (!target || targetId === id || targetId.startsWith(`${id}.`)) {
+    throw new EditRefused("A node cannot move into itself");
+  }
+  if (position !== "child" && target.type === "root") throw new EditRefused("The root has no siblings");
+  const parent = position === "child" ? target : target.parent;
+  if (!["root", "heading", "item"].includes(parent.type)) {
+    throw new EditRefused("Only headings and list items can have children");
+  }
+  let at;
+  let index;
+  let level = 0;
+  let indent = 0;
+  if (node.type === "heading") {
+    if (parent.type === "item") throw new EditRefused("A heading cannot go inside a list item");
+    if (position !== "child" && target.type !== "heading") {
+      throw new EditRefused("A heading can only sit next to another heading");
+    }
+    level = position === "child" ? parent.children.find((c) => c.type === "heading" && c !== node)?.level ?? parent.level + 1 : target.level;
+    at = position === "before" ? target.start : target.end;
+    index = position === "child" ? parent.children.length : indexOf(target.id) + (position === "after" ? 1 : 0);
+  } else if (position === "child") {
+    const model = parent.children.find((c) => c.type === "item" && c !== node);
+    if (parent.type === "item") {
+      indent = model?.indent ?? parent.contentCol;
+      at = parent.end;
+      index = parent.children.length;
+    } else {
+      indent = model?.indent ?? 0;
+      const slot = contentSlot(doc, parent);
+      at = slot.line;
+      index = slot.index;
+    }
+  } else {
+    if (target.type === "heading") throw new EditRefused("Drop onto a heading, not next to it");
+    indent = target.indent;
+    at = position === "before" ? target.start : target.end;
+    index = indexOf(target.id) + (position === "after" ? 1 : 0);
+  }
+  if (at > node.start && at < node.end) at = node.end;
+  const expected = shapeOf(doc.root, node);
+  const from = shapeAt(expected, parentId(id));
+  const to = shapeAt(expected, parent.id);
+  const moved = from.children.splice(indexOf(id), 1)[0];
+  if (from === to && indexOf(id) < index) index--;
+  to.children.splice(index, 0, moved);
+  if (node.type === "heading") shiftLevels(moved, level - node.level);
+  let block2 = doc.lines.slice(node.start, node.end);
+  block2 = node.type === "heading" ? relevel(block2, node, level - node.level) : reindent(block2, node.indent, indent);
+  const lines = [...doc.lines];
+  const isList = node.type === "item";
+  const loose = isList && (isLoose(doc, node) || isLoose(doc, target.type === "item" ? target : void 0));
+  if (at === node.start || at === node.end) {
+    lines.splice(node.start, node.end - node.start, ...block2);
+  } else if (at > node.end) {
+    paste(doc, lines, at, block2, isList, loose);
+    cut(lines, node.start, node.end);
+  } else {
+    cut(lines, node.start, node.end);
+    paste(doc, lines, at, block2, isList, loose);
+  }
+  return verify(doc, lines, expected);
+}
+function moveStep(source, id, direction) {
+  const node = get(parse(source), id);
+  const sibling = node.parent.children[indexOf(id) + direction];
+  if (!sibling) throw new EditRefused("Already at the end");
+  return move(source, id, sibling.id, direction < 0 ? "before" : "after");
+}
+function indentNode(source, id) {
+  const node = get(parse(source), id);
+  const previous = node.parent.children[indexOf(id) - 1];
+  if (!previous) throw new EditRefused("Nothing above to indent under");
+  return move(source, id, previous.id, "child");
+}
+function outdentNode(source, id) {
+  const node = get(parse(source), id);
+  const parent = node.parent;
+  if (parent.type === "root" || node.type !== "heading" && parent.type !== "item") {
+    throw new EditRefused("Cannot outdent further");
+  }
+  return move(source, id, parent.id, "after");
+}
+var isContainer = (node) => node.type === "heading" || node.type === "item";
+var isAtx = (line) => /^\uFEFF?[ \t]{0,3}#{1,6}([ \t]|\r?\n?$)/.test(line);
+function labelColumn(doc, node) {
+  const line = chomp(doc.lines[node.textStart]);
+  if (node.type === "heading") {
+    const atx = /^\uFEFF?[ \t]{0,3}#{1,6}([ \t]+|$)/.exec(line);
+    return atx ? atx[0].length : /^\uFEFF?[ \t]*/.exec(line)[0].length;
+  }
+  if (node.textStart !== node.start) return leading(line).length;
+  const prefix = ITEM_PREFIX.exec(line.replace(/^\uFEFF/, ""))[0];
+  const column = prefix.length + (line.startsWith("\uFEFF") ? 1 : 0);
+  if (!node.text.startsWith(line.slice(column).replace(COLOR_COMMENT, "").trim())) throw new EditRefused("Edit this item in the Markdown pane");
+  return column;
+}
+function mark(source, id, change) {
+  const doc = parse(source);
+  const node = get(doc, id);
+  if (!isContainer(node)) throw new EditRefused("Mark headings and list items");
+  const heading2 = node.type === "heading";
+  const column = labelColumn(doc, node);
+  const lines = [...doc.lines];
+  const first = lines[node.textStart];
+  const body = chomp(first);
+  const written = splitLabel(body.slice(column), heading2);
+  const parsed = splitLabel(node.text, heading2);
+  change(written);
+  change(parsed);
+  const escape2 = (text2) => heading2 && isAtx(first) ? text2 : escapeStart(text2);
+  let head = body.slice(0, column);
+  const next = escape2(joinLabel(written));
+  if (next && !/(^\uFEFF?|[ \t])$/.test(head)) head += " ";
+  lines[node.textStart] = head + next + first.slice(body.length);
+  const expected = shapeOf(doc.root, node);
+  shapeAt(expected, id).text = escape2(joinLabel(parsed));
+  return verify(doc, lines, expected);
+}
+function setFlag(source, id, flag) {
+  if (flag && !FLAGS.some((f) => f.icon === flag)) throw new EditRefused("Unknown flag");
+  return mark(source, id, (label) => {
+    label.flag = flag;
+  });
+}
+function toggleIcon(source, id, icon) {
+  if (PRIORITIES.includes(icon)) {
+    return mark(source, id, (label) => {
+      label.priority = label.priority === icon ? null : icon;
+    });
+  }
+  if (!ICONS.some((i) => i.icon === icon)) throw new EditRefused("Unknown icon");
+  return mark(source, id, (label) => {
+    label.icons = label.icons.includes(icon) ? label.icons.filter((i) => i !== icon) : [...label.icons, icon];
+  });
+}
+function clearIcons(source, id) {
+  return mark(source, id, (label) => {
+    label.priority = null;
+    label.icons = [];
+  });
+}
+function setMarker(lines, node, marker) {
+  const line = lines[node.start];
+  const found = /^(\uFEFF?[ \t]*)([-*+]|\d{1,9}[.)])/.exec(line);
+  lines[node.start] = found[1] + marker + line.slice(found[0].length);
+  const delta = marker.length - node.marker.length;
+  if (!delta) return;
+  for (let i = node.start + 1; i < node.end; i++) {
+    const space = leading(lines[i]);
+    if (!isBlank(lines[i]) && columns(space) >= node.contentCol) {
+      lines[i] = " ".repeat(columns(space) + delta) + lines[i].slice(space.length);
+    }
+  }
+}
+function renumber(source, id, numbered) {
+  const doc = parse(source);
+  const parent = doc.nodes.get(id);
+  if (!parent || !(parent.type === "root" || isContainer(parent)) || !parent.children.some(isContainer)) {
+    throw new EditRefused("There are no headings or list items to number");
+  }
+  const expected = shapeOf(doc.root, parent.type === "root" ? void 0 : parent);
+  const lines = [...doc.lines];
+  let items = parent.children.filter((c) => c.type === "item").length;
+  let headings = parent.children.filter((c) => c.type === "heading").length;
+  for (let n = parent.children.length - 1; n >= 0; n--) {
+    const child = parent.children[n];
+    if (child.type === "item") {
+      const ordered = /^\d/.test(child.marker);
+      const marker = numbered ? `${items--}.` : ordered ? "-" : child.marker;
+      setMarker(lines, child, marker);
+    } else if (child.type === "heading") {
+      const number = numbered ? String(headings--) : null;
+      const column = labelColumn(doc, child);
+      const first = lines[child.textStart];
+      const body = chomp(first);
+      const label = (text2) => joinLabel({ ...splitLabel(text2, true), number });
+      let head = body.slice(0, column);
+      if (number && !/(^\uFEFF?|[ \t])$/.test(head)) head += " ";
+      if (number && !isAtx(first)) throw new EditRefused("Underlined headings cannot be numbered; use # headings");
+      lines[child.textStart] = head + label(body.slice(column)) + first.slice(body.length);
+      shapeAt(expected, child.id).text = label(child.text);
+    }
+  }
+  return verify(doc, lines, expected);
+}
+var numberChildren = (source, id) => renumber(source, id, true);
+var unnumberChildren = (source, id) => renumber(source, id, false);
+function addSiblingBefore(source, id, label = "New node") {
+  const doc = parse(source);
+  const node = get(doc, id);
+  if (!isContainer(node)) throw new EditRefused("Add siblings next to headings and list items");
+  const expected = shapeOf(doc.root);
+  const lines = [...doc.lines];
+  let shape;
+  if (node.type === "heading") {
+    shape = blank("heading", node.level, oneLine(label));
+    paste(doc, lines, node.start, [`${"#".repeat(node.level)} ${shape.text}`], false, false);
+  } else {
+    shape = blank("item", 0, cleanLabel(label));
+    const box = node.checked === null ? "" : "[ ] ";
+    if (box) shape.checked = false;
+    paste(doc, lines, node.start, [`${" ".repeat(node.indent)}${node.marker} ${box}${shape.text}`], true, isLoose(doc, node));
+  }
+  shapeAt(expected, node.parent.id).children.splice(indexOf(id), 0, shape);
+  return verify(doc, lines, expected);
+}
+function wrapParent(source, id, label = "New node") {
+  const doc = parse(source);
+  const node = get(doc, id);
+  if (!isContainer(node)) throw new EditRefused("Only headings and list items can get a parent");
+  const expected = shapeOf(doc.root);
+  const siblings = shapeAt(expected, node.parent.id).children;
+  const child = siblings[indexOf(id)];
+  const lines = [...doc.lines];
+  let shape;
+  if (node.type === "heading") {
+    shape = blank("heading", node.level, oneLine(label));
+    const block2 = relevel(doc.lines.slice(node.start, node.end), node, 1);
+    shiftLevels(child, 1);
+    lines.splice(node.start, node.end - node.start, `${"#".repeat(node.level)} ${shape.text}${doc.eol}`, doc.eol, ...block2);
+  } else {
+    shape = blank("item", 0, cleanLabel(label));
+    const own = [...doc.lines];
+    if (/^\d/.test(node.marker)) setMarker(own, node, "1.");
+    const block2 = reindent(own.slice(node.start, node.end), node.indent, node.indent + node.marker.length + 1);
+    lines.splice(
+      node.start,
+      node.end - node.start,
+      `${" ".repeat(node.indent)}${node.marker} ${shape.text}${doc.eol}`,
+      ...block2
+    );
+  }
+  shape.children = [child];
+  siblings[indexOf(id)] = shape;
+  return verify(doc, lines, expected);
+}
+function contents(source) {
+  const doc = parse(source);
+  let quoted = 0;
+  const out = [];
+  for (const token of blockMd.parse(doc.lines.slice(doc.bodyStart).join("").replace(/^\uFEFF/, ""), {})) {
+    if (token.type === "blockquote_open") quoted++;
+    if (token.type === "blockquote_close") quoted--;
+    if (!["inline", "html_block", "fence", "code_block", "math_block", "hr"].includes(token.type)) continue;
+    const text2 = token.content.replace(new RegExp(COLOR_COMMENT.source, "g"), "").replace(/^\[[ xX]\]([ \t\r\n]+|$)/, "").split("\n").map((l) => l.trim()).join(" ").trim();
+    if (text2 || token.type !== "inline") out.push(`${quoted} ${token.type === "inline" ? "" : token.type} ${text2}`);
+  }
+  return out;
+}
+function mergedLabel(target, source) {
+  const a = splitLabel(target.text, target.type === "heading");
+  const b = splitLabel(source.text, source.type === "heading");
+  return joinLabel({
+    number: a.number,
+    flag: a.flag ?? b.flag,
+    priority: a.priority ?? b.priority,
+    icons: [.../* @__PURE__ */ new Set([...a.icons, ...b.icons])],
+    rest: [a.rest.trim(), b.rest.trim()].filter(Boolean).join(" — ")
+  });
+}
+var trimBlank = (block2) => {
+  let start = 0;
+  let end = block2.length;
+  while (start < end && isBlank(block2[start])) start++;
+  while (end > start && isBlank(block2[end - 1])) end--;
+  return block2.slice(start, end);
+};
+function append(doc, lines, at, block2) {
+  const body = trimBlank(block2);
+  if (!body.length) return;
+  paste(doc, lines, at, body, isListLine(body[0]), false, isListLine(body[body.length - 1]) && !isHeadingLine(lines[at]));
+}
+function merge2(source, id, targetId) {
+  const doc = parse(source);
+  const node = get(doc, id);
+  const target = get(doc, targetId);
+  if (targetId === id || targetId.startsWith(`${id}.`)) throw new EditRefused("A node cannot merge into itself");
+  if (!isContainer(node) || !isContainer(target)) throw new EditRefused("Only headings and list items can merge");
+  const firstSub = node.children.findIndex((c) => c.type === "heading");
+  if (target.type === "item" && firstSub >= 0) throw new EditRefused("A heading with sub-headings cannot merge into a list item");
+  labelColumn(doc, node);
+  labelColumn(doc, target);
+  const subs = firstSub < 0 ? [] : node.children.slice(firstSub);
+  const delta = target.level - node.level;
+  const textEnd = node.text || node.type === "heading" ? node.textEnd : node.start + 1;
+  let head = doc.lines.slice(textEnd, subs[0]?.start ?? node.end);
+  if (node.type === "item") head = reindent(head, node.contentCol, target.type === "item" ? target.contentCol : 0);
+  else if (target.type === "item") head = reindent(head, 0, target.contentCol);
+  const tail = subs.flatMap((child, n) => {
+    const block2 = relevel(doc.lines.slice(child.start, subs[n + 1]?.start ?? node.end), child, delta);
+    return n < subs.length - 1 ? block2 : [...trimBlank(block2)];
+  });
+  const rest = [...doc.lines];
+  const removed = cut(rest, node.start, node.end);
+  const without = parse(join(doc, rest));
+  const at = target.start < node.start ? target.start : target.start - removed;
+  const found = [...without.nodes.values()].find((n) => n.start === at && n.type === target.type && n.level === target.level);
+  if (!found) throw new EditRefused("These two nodes cannot be merged without altering other content");
+  const lines = [...without.lines];
+  const ownSub = found.children.find((c) => c.type === "heading");
+  append(without, lines, found.end, tail);
+  if (found.type === "heading" && ownSub) append(without, lines, ownSub.start, head);
+  else append(without, lines, found.end, head);
+  const label = mergedLabel(target, node);
+  const first = without.lines[found.textStart];
+  const atx = found.type === "heading" && isAtx(first);
+  const text2 = atx ? label : escapeStart(label);
+  const column = labelColumn(without, found);
+  const body = chomp(first);
+  let prefix = body.slice(0, column);
+  if (text2 && !/(^\uFEFF?|[ \t])$/.test(prefix)) prefix += " ";
+  const box = found.type === "item" && found.checked === null && node.checked !== null && found.textStart === found.start;
+  const closing = atx ? /[ \t]+#+[ \t]*$/.exec(body)?.[0] ?? "" : "";
+  const color = text2 ? target.color ?? node.color : null;
+  const count = found.type === "heading" ? atx ? 1 : found.textEnd - found.textStart - 1 : Math.max(1, found.textEnd - found.textStart);
+  lines.splice(
+    found.textStart,
+    count,
+    prefix + (box ? `[${node.checked ? "x" : " "}] ` : "") + text2 + colorComment(color) + closing + first.slice(body.length)
+  );
+  const expected = shapeOf(doc.root, target);
+  const to = shapeAt(expected, targetId);
+  const siblings = shapeAt(expected, node.parent.id).children;
+  const moved = shapeAt(expected, id);
+  siblings.splice(indexOf(id), 1);
+  const split = (children) => {
+    const n = children.findIndex((c) => c.type === "heading");
+    return n < 0 ? [children, []] : [children.slice(0, n), children.slice(n)];
+  };
+  const [mine, mySubs] = split(to.children);
+  const [theirs, theirSubs] = split(moved.children);
+  theirSubs.forEach((s) => shiftLevels(s, delta));
+  to.children = [...mine, ...theirs, ...mySubs, ...theirSubs];
+  to.text = text2;
+  to.color = color;
+  if (box) to.checked = node.checked;
+  const result = verify(doc, lines, expected);
+  const wanted = contents(source);
+  for (const gone of [node, target]) {
+    const n = wanted.indexOf(`0  ${gone.text.trim()}`);
+    if (gone.text.trim() && n >= 0) wanted.splice(n, 1);
+  }
+  if (text2) wanted.push(`0  ${text2}`);
+  if (JSON.stringify(wanted.sort()) !== JSON.stringify(contents(result.text).sort())) {
+    throw new EditRefused("These two nodes cannot be merged without altering other content");
+  }
+  return result;
+}
+function mergeIntoParent(source, id) {
+  const node = get(parse(source), id);
+  if (node.parent.type === "root") throw new EditRefused("There is no parent to merge into");
+  return merge2(source, id, node.parent.id);
+}
+function mergeWithPrevious(source, id) {
+  const node = get(parse(source), id);
+  const previous = node.parent.children[indexOf(id) - 1];
+  if (!previous) throw new EditRefused("There is no previous sibling");
+  return merge2(source, id, previous.id);
+}
+function setColor(source, id, color) {
+  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused("Unknown colour");
+  const doc = parse(source);
+  const node = get(doc, id);
+  if (!isContainer(node) || !node.text) throw new EditRefused("Colour headings and list items that have a title");
+  labelColumn(doc, node);
+  const atx = node.type === "heading" && isAtx(doc.lines[node.textStart]);
+  const at = atx ? node.textStart : node.textEnd - (node.type === "heading" ? 2 : 1);
+  const lines = [...doc.lines];
+  const body = chomp(lines[at]);
+  const tail = atx ? /([ \t]+#+)?[ \t]*$/ : /[ \t]*$/;
+  const end = tail.exec(body)[0];
+  const label = body.slice(0, body.length - end.length).replace(new RegExp(`${COLOR_COMMENT.source}$`), "");
+  lines[at] = label + colorComment(color) + end + lines[at].slice(body.length);
+  const expected = shapeOf(doc.root, node);
+  shapeAt(expected, id).color = color;
+  return verify(doc, lines, expected);
+}
+function sameData(a, b) {
+  if (a === b || Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (a instanceof Date || b instanceof Date) return String(a) === String(b);
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => k in b && sameData(a[k], b[k]));
+}
+function setTheme(source, theme) {
+  if (theme && !THEMES.some((t) => t.id === theme)) throw new EditRefused("Unknown theme");
+  const doc = parse(source);
+  const refused = () => new EditRefused("Set markmap.theme in the frontmatter by hand");
+  const lines = [...doc.lines];
+  const bom = lines[0]?.startsWith("\uFEFF") ? "\uFEFF" : "";
+  if (bom) lines[0] = lines[0].slice(1);
+  if (!doc.bodyStart) {
+    if (theme) lines.unshift(...["---", "markmap:", `  theme: ${theme}`, "---", ""].map((l) => l + doc.eol));
+  } else {
+    const close = doc.bodyStart - 1;
+    const key = lines.findIndex((l, i) => i > 0 && i < close && /^markmap[ \t]*:/.test(l));
+    if (key < 0) {
+      if (theme) lines.splice(close, 0, `markmap:${doc.eol}`, `  theme: ${theme}${doc.eol}`);
+    } else {
+      if (!/^markmap[ \t]*:[ \t]*(#.*)?$/.test(chomp(lines[key]))) throw refused();
+      let end = key + 1;
+      while (end < close && (isBlank(lines[end]) || /^([ \t]|#)/.test(lines[end]))) end++;
+      const child = lines.slice(key + 1, end).find((l) => !isBlank(l) && !/^[ \t]*#/.test(l));
+      const indent = child ? leading(child) : "  ";
+      const at = lines.findIndex((l, i) => i > key && i < end && l.startsWith(`${indent}theme:`));
+      if (theme) {
+        if (at < 0) lines.splice(key + 1, 0, `${indent}theme: ${theme}${doc.eol}`);
+        else lines[at] = `${indent}theme: ${theme}${/[ \t]+#.*/.exec(chomp(lines[at]))?.[0] ?? ""}${doc.eol}`;
+      } else if (at >= 0) {
+        lines.splice(at, 1);
+        if (!lines.slice(key + 1, end - 1).some((l) => !isBlank(l))) lines.splice(key, 1);
+        if (/^---/.test(lines[1] ?? "")) lines.splice(0, isBlank(lines[2]) ? 3 : 2);
+      }
+    }
+  }
+  if (bom && lines.length) lines[0] = bom + lines[0];
+  const text2 = join(doc, lines);
+  const next = parse(text2);
+  const data = (frontmatter) => {
+    try {
+      return parse2(frontmatter.replace(/^\uFEFF?---[ \t]*/, "").replace(/(---|\.\.\.)\s*$/, "")) ?? {};
+    } catch {
+      throw refused();
+    }
+  };
+  const wanted = data(doc.frontmatter);
+  if (theme) wanted.markmap = { ...wanted.markmap, theme };
+  else if (wanted.markmap) {
+    delete wanted.markmap.theme;
+    if (!Object.keys(wanted.markmap).length) delete wanted.markmap;
+  }
+  const got = data(next.frontmatter);
+  if (got.markmap === null) delete got.markmap;
+  const body = (d) => d.lines.slice(d.bodyStart).join("").replace(/^\uFEFF/, "").trim();
+  if (!sameData(got, wanted) || body(next) !== body(doc)) {
+    throw refused();
+  }
+  return { text: text2, id: null };
+}
+var others = (source, skip) => {
+  const doc = parse(source);
+  const lines = [...doc.lines];
+  const ranges = [...doc.nodes.values()].flatMap((n) => skip(n, doc)).sort((a, b) => b[0] - a[0]);
+  for (const [start, end] of ranges) lines.splice(start, end - start);
+  return contents(lines.join(""));
+};
+function bodySlot(doc, node) {
+  const pad = " ".repeat(node.type === "item" ? node.contentCol : 0);
+  const blocks = [...node.notes, ...node.callouts.map((c) => [c.start, c.end])];
+  const at = blocks.length ? Math.max(...blocks.map((b) => b[1])) : node.text || node.type === "heading" ? node.textEnd : node.start + 1;
+  return { at, pad };
+}
+function drop(lines, start, end) {
+  cut(lines, start, end);
+  if (isBlank(lines[start - 1]) && isListLine(lines[start]) && isListLine(lines[start - 2])) lines.splice(start - 1, 1);
+}
+function owner(doc, id) {
+  const node = get(doc, id);
+  if (!isContainer(node)) throw new EditRefused("Only headings and list items carry notes and callouts");
+  labelColumn(doc, node);
+  return node;
+}
+function setNote(source, id, text2) {
+  const doc = parse(source);
+  const node = owner(doc, id);
+  const tidy = (value) => value.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n/).map((p) => p.split("\n").map((l) => l.replace(/^[ \t]+/, "")).filter((l) => l !== "").join("\n")).filter(Boolean);
+  const paragraphs = tidy(text2);
+  if (paragraphs.join("\n\n") === tidy(noteText(doc, node)).join("\n\n")) return { text: source, id };
+  try {
+    return writeNote(source, id, paragraphs);
+  } catch (error2) {
+    if (!(error2 instanceof EditRefused)) throw error2;
+    const escaped = paragraphs.map((p) => p.split("\n").map((l) => escapeStart(l).replace(/^<(?![a-z][a-z0-9+.-]+:)(?=[!?/a-z])/i, "\\<")).join("\n"));
+    return writeNote(source, id, escaped);
+  }
+}
+function writeNote(source, id, paragraphs) {
+  const doc = parse(source);
+  const node = owner(doc, id);
+  const { at, pad } = bodySlot(doc, node);
+  const written = paragraphs.map((p) => p.split("\n").map((l) => pad + l + doc.eol));
+  const lines = [...doc.lines];
+  const old = node.notes;
+  if (old.length === written.length) {
+    for (let n = old.length - 1; n >= 0; n--) lines.splice(old[n][0], old[n][1] - old[n][0], ...written[n]);
+  } else {
+    for (let n = old.length - 1; n > 0; n--) drop(lines, old[n][0], old[n][1]);
+    const block2 = written.flatMap((p, n) => n ? [doc.eol, ...p] : p);
+    if (old.length && block2.length) lines.splice(old[0][0], old[0][1] - old[0][0], ...block2);
+    else if (old.length) drop(lines, old[0][0], old[0][1]);
+    else if (block2.length) paste(doc, lines, at, block2, false, false);
+  }
+  const result = verify(doc, lines, shapeOf(doc.root, node));
+  const after = parse(result.text);
+  const trimmed = (value) => value.replace(/[ \t]+$/gm, "");
+  const skip = (n) => n.id === id ? n.notes : [];
+  if (trimmed(noteText(after, after.nodes.get(id))) !== trimmed(paragraphs.join("\n\n")) || JSON.stringify(others(source, skip)) !== JSON.stringify(others(result.text, skip))) {
+    throw new EditRefused("This note cannot be written without altering other content; edit it in the Markdown pane");
+  }
+  return result;
+}
+function setCallout(source, id, index, type, text2 = "") {
+  const doc = parse(source);
+  const node = owner(doc, id);
+  if (type && !CALLOUT_TYPES.includes(type)) throw new EditRefused("Unknown callout type");
+  const old = index === null ? null : node.callouts[index];
+  if (index !== null && !old) throw new EditRefused("That callout no longer exists");
+  const { at, pad } = bodySlot(doc, node);
+  const indent = old ? leading(doc.lines[old.start]) : pad;
+  const body = text2.replace(/\r\n?/g, "\n").replace(/\s+$/, "");
+  const block2 = type ? [`> [!${type}]${old?.header ?? ""}`, ...body ? body.split("\n").map((l) => l ? `> ${l}` : ">") : []].map((l) => indent + l + doc.eol) : [];
+  const lines = [...doc.lines];
+  if (old && type) lines.splice(old.start, old.end - old.start, ...block2);
+  else if (old) drop(lines, old.start, old.end);
+  else if (type) paste(doc, lines, at, block2, false, false);
+  const result = verify(doc, lines, shapeOf(doc.root, node));
+  const after = parse(result.text);
+  const got = after.nodes.get(id).callouts;
+  const position = index ?? node.callouts.length;
+  const written = type ? got[position] : null;
+  const at_ = (present) => (n) => present && n.id === id && n.callouts[position] ? [[n.callouts[position].start, n.callouts[position].end]] : [];
+  if (got.length !== node.callouts.length + (old ? type ? 0 : -1 : type ? 1 : 0) || type && (written?.type !== type || written.text !== body) || JSON.stringify(others(source, at_(!!old))) !== JSON.stringify(others(result.text, at_(!!type)))) {
+    throw new EditRefused("This callout cannot be written without altering other content; edit it in the Markdown pane");
+  }
+  return result;
+}
+
+// src/core/layout.ts
+var GAP_X = 56;
+var GAP_Y = 10;
+var weight = (node) => node.children.length ? node.children.reduce((sum, c) => sum + weight(c), 0) : 1;
+function splitBranches(branches) {
+  const weights = branches.map(weight);
+  const total = weights.reduce((a, b) => a + b, 0);
+  let best = branches.length;
+  let bestScore = Infinity;
+  let right = 0;
+  for (let k = 1; k <= branches.length; k++) {
+    right += weights[k - 1];
+    const score = Math.max(right, total - right);
+    if (score < bestScore) {
+      best = k;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+function layout(root, mode) {
+  const heights = /* @__PURE__ */ new Map();
+  const stack = (nodes) => nodes.reduce((sum, c) => sum + height(c), 0) + GAP_Y * Math.max(0, nodes.length - 1);
+  const height = (node) => {
+    let value = heights.get(node);
+    if (value === void 0) {
+      value = Math.max(node.h, node.folded ? 0 : stack(node.children));
+      heights.set(node, value);
+    }
+    return value;
+  };
+  const placed = [];
+  const centre = { node: root, parent: null, side: 0, x: -root.w / 2, y: -root.h / 2 };
+  placed.push(centre);
+  const column = (nodes, parent, side) => {
+    let top = parent.y + parent.node.h / 2 - stack(nodes) / 2;
+    for (const node of nodes) {
+      const x = side === 1 ? parent.x + parent.node.w + GAP_X : parent.x - GAP_X - node.w;
+      const item = { node, parent, side, x, y: top + (height(node) - node.h) / 2 };
+      placed.push(item);
+      if (!node.folded && node.children.length) column(node.children, item, side);
+      top += height(node) + GAP_Y;
+    }
+  };
+  if (!root.folded) {
+    const k = mode === "two-sided" ? splitBranches(root.children) : root.children.length;
+    column(root.children.slice(0, k), centre, 1);
+    column(root.children.slice(k), centre, -1);
+  }
+  return placed;
+}
+function linkPath(child) {
+  const parent = child.parent;
+  const x1 = child.side === 1 ? parent.x + parent.node.w : parent.x;
+  const x2 = child.side === 1 ? child.x : child.x + child.node.w;
+  const y1 = parent.side === 0 ? parent.y + parent.node.h / 2 : parent.y + parent.node.h;
+  const y2 = child.y + child.node.h;
+  const mid = (x1 + x2) / 2;
+  return `M${x1},${y1}C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
+}
+function bounds(placed) {
+  const pad = 12;
+  const x = Math.min(...placed.map((p) => p.x)) - pad;
+  const y = Math.min(...placed.map((p) => p.y)) - pad;
+  return {
+    x,
+    y,
+    width: Math.max(...placed.map((p) => p.x + p.node.w)) + pad - x,
+    height: Math.max(...placed.map((p) => p.y + p.node.h)) + pad - y
+  };
+}
+
+// node_modules/node-diff3/dist/js/diff3.mjs
+function LCS(buffer1, buffer2) {
+  let prefixEnd = { buffer1index: -1, buffer2index: -1, chain: null };
+  const maxPrefix = Math.min(buffer1.length, buffer2.length);
+  for (let p = 0; p < maxPrefix && buffer1[p] === buffer2[p]; p++) {
+    prefixEnd = { buffer1index: p, buffer2index: p, chain: prefixEnd };
+  }
+  const prefixLength = prefixEnd.buffer1index + 1;
+  const SMALL_CLASS = 16;
+  const equivalenceClasses = /* @__PURE__ */ new Map();
+  const largeClasses = [];
+  for (let j = prefixLength; j < buffer2.length; j++) {
+    const item = buffer2[j];
+    const indices = equivalenceClasses.get(item);
+    if (indices) {
+      indices.push(j);
+      if (indices.length === SMALL_CLASS + 1) {
+        largeClasses.push(indices);
+      }
+    } else {
+      equivalenceClasses.set(item, [j]);
+    }
+  }
+  const taken = new Uint8Array(buffer2.length);
+  const slotOf = new Int32Array(buffer2.length).fill(-1);
+  const slotStart = /* @__PURE__ */ new Map();
+  let slotCount = 0;
+  for (const indices of largeClasses) {
+    slotStart.set(indices, slotCount);
+    for (let k = 0; k < indices.length; k++) {
+      slotOf[indices[k]] = slotCount + k;
+    }
+    slotCount += indices.length;
+  }
+  let size = 1;
+  while (size < slotCount)
+    size <<= 1;
+  const free = new Int32Array(2 * size);
+  free.fill(1, size, size + slotCount);
+  for (let k = size - 1; k > 0; k--) {
+    free[k] = free[2 * k] + free[2 * k + 1];
+  }
+  function nextFreeSlot(slot) {
+    if (slot >= slotCount)
+      return -1;
+    let k = slot + size;
+    while (free[k] === 0) {
+      while (k & 1)
+        k >>= 1;
+      if (k === 0)
+        return -1;
+      k++;
+    }
+    while (k < size) {
+      k = free[2 * k] ? 2 * k : 2 * k + 1;
+    }
+    return k - size;
+  }
+  function setTaken(j, isTaken) {
+    taken[j] = isTaken ? 1 : 0;
+    const slot = slotOf[j];
+    if (slot < 0)
+      return;
+    const delta = isTaken ? -1 : 1;
+    for (let k = slot + size; k > 0; k >>= 1) {
+      free[k] += delta;
+    }
+  }
+  function setCandidate(r, c) {
+    const old = candidates[r];
+    if (old === c)
+      return;
+    if (old)
+      setTaken(old.buffer2index, false);
+    setTaken(c.buffer2index, true);
+    candidates[r] = c;
+  }
+  const candidates = [prefixEnd];
+  for (let i = prefixLength; i < buffer1.length; i++) {
+    const item = buffer1[i];
+    const indices = equivalenceClasses.get(item);
+    if (!indices)
+      continue;
+    const start = indices.length > SMALL_CLASS ? slotStart.get(indices) : -1;
+    let r = 0;
+    let c = candidates[0];
+    let k = 0;
+    while (true) {
+      const after = candidates[r].buffer2index;
+      let lo = k;
+      let hi = indices.length;
+      while (lo < hi) {
+        const mid = lo + hi >>> 1;
+        if (indices[mid] <= after) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      if (start < 0) {
+        while (lo < indices.length && taken[indices[lo]])
+          lo++;
+        if (lo === indices.length)
+          break;
+        k = lo;
+      } else {
+        const slot = nextFreeSlot(start + lo);
+        if (slot === -1 || slot >= start + indices.length)
+          break;
+        k = slot - start;
+      }
+      const j = indices[k];
+      lo = r + 1;
+      hi = candidates.length;
+      while (lo < hi) {
+        const mid = lo + hi >>> 1;
+        if (candidates[mid].buffer2index < j) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      const s = lo - 1;
+      const newCandidate = { buffer1index: i, buffer2index: j, chain: candidates[s] };
+      setCandidate(r, c);
+      r = s + 1;
+      c = newCandidate;
+      if (r === candidates.length) {
+        break;
+      }
+      k++;
+    }
+    setCandidate(r, c);
+  }
+  return candidates[candidates.length - 1];
+}
+function diffIndices(buffer1, buffer2) {
+  const lcs = LCS(buffer1, buffer2);
+  const result = [];
+  let tail1 = buffer1.length;
+  let tail2 = buffer2.length;
+  for (let candidate = lcs; candidate !== null; candidate = candidate.chain) {
+    const mismatchLength1 = tail1 - candidate.buffer1index - 1;
+    const mismatchLength2 = tail2 - candidate.buffer2index - 1;
+    tail1 = candidate.buffer1index;
+    tail2 = candidate.buffer2index;
+    if (mismatchLength1 || mismatchLength2) {
+      result.push({
+        buffer1: [tail1 + 1, mismatchLength1],
+        buffer1Content: buffer1.slice(tail1 + 1, tail1 + 1 + mismatchLength1),
+        buffer2: [tail2 + 1, mismatchLength2],
+        buffer2Content: buffer2.slice(tail2 + 1, tail2 + 1 + mismatchLength2)
+      });
+    }
+  }
+  result.reverse();
+  return result;
+}
+function diff3MergeRegions(a, o, b) {
+  const hunks = [];
+  function addHunk(h, ab) {
+    hunks.push({
+      ab,
+      oStart: h.buffer1[0],
+      oLength: h.buffer1[1],
+      abStart: h.buffer2[0],
+      abLength: h.buffer2[1]
+    });
+  }
+  diffIndices(o, a).forEach((item) => addHunk(item, "a"));
+  diffIndices(o, b).forEach((item) => addHunk(item, "b"));
+  hunks.sort((x, y) => x.oStart - y.oStart);
+  const results = [];
+  let currOffset = 0;
+  function advanceTo(endOffset) {
+    if (endOffset > currOffset) {
+      results.push({
+        stable: true,
+        buffer: "o",
+        bufferStart: currOffset,
+        bufferLength: endOffset - currOffset,
+        bufferContent: o.slice(currOffset, endOffset)
+      });
+      currOffset = endOffset;
+    }
+  }
+  let hunkIndex = 0;
+  while (hunkIndex < hunks.length) {
+    const hunk = hunks[hunkIndex++];
+    const regionStart = hunk.oStart;
+    let regionEnd = hunk.oStart + hunk.oLength;
+    const regionHunks = [hunk];
+    advanceTo(regionStart);
+    while (hunkIndex < hunks.length) {
+      const nextHunk = hunks[hunkIndex];
+      const nextHunkStart = nextHunk.oStart;
+      if (nextHunkStart > regionEnd)
+        break;
+      regionEnd = Math.max(regionEnd, nextHunkStart + nextHunk.oLength);
+      regionHunks.push(nextHunk);
+      hunkIndex++;
+    }
+    if (regionHunks.length === 1) {
+      if (hunk.abLength > 0) {
+        const buffer = hunk.ab === "a" ? a : b;
+        results.push({
+          stable: true,
+          buffer: hunk.ab,
+          bufferStart: hunk.abStart,
+          bufferLength: hunk.abLength,
+          bufferContent: buffer.slice(hunk.abStart, hunk.abStart + hunk.abLength)
+        });
+      }
+    } else {
+      const bounds2 = {
+        a: [a.length, -1, o.length, -1],
+        b: [b.length, -1, o.length, -1]
+      };
+      for (const regionHunk of regionHunks) {
+        const oStart = regionHunk.oStart;
+        const oEnd = oStart + regionHunk.oLength;
+        const abStart = regionHunk.abStart;
+        const abEnd = abStart + regionHunk.abLength;
+        const bound = bounds2[regionHunk.ab];
+        bound[0] = Math.min(abStart, bound[0]);
+        bound[1] = Math.max(abEnd, bound[1]);
+        bound[2] = Math.min(oStart, bound[2]);
+        bound[3] = Math.max(oEnd, bound[3]);
+      }
+      const aStart = bounds2.a[0] + (regionStart - bounds2.a[2]);
+      const aEnd = bounds2.a[1] + (regionEnd - bounds2.a[3]);
+      const bStart = bounds2.b[0] + (regionStart - bounds2.b[2]);
+      const bEnd = bounds2.b[1] + (regionEnd - bounds2.b[3]);
+      results.push({
+        stable: false,
+        aStart,
+        aLength: aEnd - aStart,
+        aContent: a.slice(aStart, aEnd),
+        oStart: regionStart,
+        oLength: regionEnd - regionStart,
+        oContent: o.slice(regionStart, regionEnd),
+        bStart,
+        bLength: bEnd - bStart,
+        bContent: b.slice(bStart, bEnd)
+      });
+    }
+    currOffset = regionEnd;
+  }
+  advanceTo(o.length);
+  return results;
+}
+function pushAll(target, items) {
+  for (const item of items) {
+    target.push(item);
+  }
+}
+function toArray(buffer, separator) {
+  return typeof buffer === "string" ? buffer.split(separator) : buffer;
+}
+function diff3Merge(a, o, b, options) {
+  const defaults = {
+    excludeFalseConflicts: true,
+    stringSeparator: /\s+/
+  };
+  const opts = { ...defaults, ...options };
+  const regions = diff3MergeRegions(toArray(a, opts.stringSeparator), toArray(o, opts.stringSeparator), toArray(b, opts.stringSeparator));
+  const results = [];
+  let okBuffer = [];
+  function flushOk() {
+    if (okBuffer.length) {
+      results.push({ ok: okBuffer });
+    }
+    okBuffer = [];
+  }
+  function isFalseConflict(a2, b2) {
+    if (a2.length !== b2.length)
+      return false;
+    for (let i = 0; i < a2.length; i++) {
+      if (a2[i] !== b2[i])
+        return false;
+    }
+    return true;
+  }
+  regions.forEach((region) => {
+    if (region.stable) {
+      pushAll(okBuffer, region.bufferContent);
+    } else {
+      if (opts.excludeFalseConflicts && isFalseConflict(region.aContent, region.bContent)) {
+        pushAll(okBuffer, region.aContent);
+      } else {
+        flushOk();
+        results.push({
+          conflict: {
+            a: region.aContent,
+            aIndex: region.aStart,
+            o: region.oContent,
+            oIndex: region.oStart,
+            b: region.bContent,
+            bIndex: region.bStart
+          }
+        });
+      }
+    }
+  });
+  flushOk();
+  return results;
+}
+
+// src/core/merge.ts
+function mergeText(base2, outside, mine) {
+  if (mine === base2 || mine === outside) return outside;
+  if (outside === base2) return mine;
+  return diff3Merge(splitLines(outside), splitLines(base2), splitLines(mine), { excludeFalseConflicts: true }).flatMap((part) => part.ok ?? part.conflict.a).join("");
+}
+function textChange(before, after) {
+  let from = 0;
+  const max = Math.min(before.length, after.length);
+  while (from < max && before[from] === after[from]) from++;
+  let tail = 0;
+  while (tail < max - from && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+  return { from, to: before.length - tail, insert: after.slice(from, after.length - tail) };
+}
+
 // src/core/options.ts
 var DEFAULTS = {
   colorFreezeLevel: 2,
   initialExpandLevel: -1,
   maxWidth: 320,
   layout: "two-sided",
-  title: ""
+  title: "",
+  theme: ""
 };
 function readOptions(frontmatter) {
   const options = { ...DEFAULTS };
@@ -27348,40 +27908,162 @@ function readOptions(frontmatter) {
     if (Number.isFinite(markmap[key])) options[key] = markmap[key];
   }
   if (options.maxWidth <= 0) options.maxWidth = 2e3;
+  if (THEMES.some((t) => t.id === markmap.theme)) options.theme = markmap.theme;
   const layout2 = markmap.layout ?? data.layout;
   if (layout2 === "right" || layout2 === "one-sided") options.layout = "right";
   if (layout2 === "two-sided" || layout2 === "balanced") options.layout = "two-sided";
   return options;
 }
+
+// src/core/keys.ts
+var SHORTCUTS = [
+  ["Ctrl/Cmd+Enter, Insert, Tab", "Add child"],
+  ["Enter / Shift+Enter", "Add sibling below / above"],
+  ["Ctrl/Cmd+Shift+Enter or Insert", "Add parent"],
+  ["F2 / double-click", "Rename (Enter saves, Esc cancels)"],
+  ["Delete / Backspace", "Delete node and subtree"],
+  ["Arrows", "Select"],
+  ["Alt+↑ / Alt+↓", "Move up / down"],
+  ["Alt+← / Alt+→", "Outdent / indent (mirrored on the left side)"],
+  ["Ctrl/Cmd+/ or Space", "Fold / unfold"],
+  ["Alt+Shift+0, Alt+Shift+1…5", "Fold to level 1, expand to level 1…5"],
+  ["Ctrl/Cmd+Shift+1…5", "Toggle priority 1️⃣…5️⃣"],
+  ["X", "Toggle checkbox"],
+  ["Right-click", "Numbering, flags, icons, merge"],
+  ["Drag a node", "Re-parent or reorder"],
+  ["Alt+drag onto a node", "Merge into it"],
+  ["Ctrl/Cmd+Z, +Shift+Z, Ctrl+Y", "Undo / redo"],
+  ["Ctrl/Cmd+0 or F, Ctrl/Cmd+= / −", "Fit, zoom"]
+];
+function keyAction(event, left = false) {
+  const mod = event.ctrlKey || event.metaKey;
+  const { key, code: code2, altKey, shiftKey } = event;
+  const digit = /^(?:Digit|Numpad)([0-9])$/.exec(code2)?.[1];
+  if (altKey && shiftKey && !mod) {
+    return digit !== void 0 && Number(digit) <= 5 ? `level-${Math.max(1, Number(digit))}` : void 0;
+  }
+  if (mod) {
+    if (altKey) return void 0;
+    if (key === "Enter" || key === "Insert") return shiftKey ? "parent" : key === "Enter" ? "child" : void 0;
+    if (shiftKey && digit !== void 0 && Number(digit) >= 1 && Number(digit) <= 5) return `priority-${digit}`;
+    if (key.toLowerCase() === "z") return shiftKey ? "redo" : "undo";
+    if (key.toLowerCase() === "y") return "redo";
+    if (key === "/" || code2 === "Slash") return "fold";
+    if (digit === "0" && !shiftKey) return "fit";
+    if (key === "=" || key === "+") return "zoom-in";
+    if (key === "-") return "zoom-out";
+    return void 0;
+  }
+  if (altKey) {
+    if (key === "ArrowUp") return "up";
+    if (key === "ArrowDown") return "down";
+    if (key === "ArrowRight") return left ? "outdent" : "indent";
+    if (key === "ArrowLeft") return left ? "indent" : "outdent";
+    return void 0;
+  }
+  if (key.startsWith("Arrow")) return `nav-${key}`;
+  if (key === "Enter") return shiftKey ? "sibling-above" : "sibling";
+  if (key === "Tab") return shiftKey ? void 0 : "child";
+  return {
+    Insert: "child",
+    F2: "rename",
+    Delete: "delete",
+    Backspace: "delete",
+    " ": "fold",
+    Escape: "escape",
+    x: "check",
+    f: "fit",
+    "?": "help",
+    "+": "zoom-in",
+    "=": "zoom-in",
+    "-": "zoom-out"
+  }[key];
+}
+var depth = (p) => p.parent ? depth(p.parent) + 1 : 0;
+function navigate(placed, selected, key) {
+  const item = placed.find((p) => p.node.id === selected);
+  if (!item) return placed[0];
+  if (key === "ArrowUp" || key === "ArrowDown") {
+    const peers = placed.filter((p) => p.side === item.side && p.parent && item.parent && depth(p) === depth(item)).sort((a, b) => a.y - b.y);
+    return peers[peers.indexOf(item) + (key === "ArrowUp" ? -1 : 1)];
+  }
+  const direction = key === "ArrowRight" ? 1 : -1;
+  return item.side === direction || item.side === 0 ? placed.find((p) => p.parent === item && p.side === direction) : item.parent ?? void 0;
+}
+function foldToLevel(root, level) {
+  const folds = /* @__PURE__ */ new Map();
+  const visit3 = (node, depth2) => {
+    folds.set(node.key, depth2 >= level && node.children.length > 0);
+    node.children.forEach((child) => visit3(child, depth2 + 1));
+  };
+  visit3(root, 0);
+  return folds;
+}
+function dropMode(at, alt, centre) {
+  if (alt) return "merge";
+  return centre ? "child" : at < 0.28 ? "before" : at > 0.72 ? "after" : "child";
+}
 export {
+  BRANCH_COLORS,
+  CALLOUT_TYPES,
+  COLOR_COMMENT,
   DEFAULTS,
   EditRefused,
+  FLAGS,
   GAP_X,
   GAP_Y,
+  ICONS,
   ITEM_PREFIX,
+  PALETTE,
+  PRIORITIES,
+  SHORTCUTS,
+  THEMES,
   addChild,
   addSibling,
+  addSiblingBefore,
   bounds,
   chomp,
   cleanLabel,
+  clearIcons,
+  colorComment,
   columns,
+  dropMode,
+  foldToLevel,
   indentNode,
   isBlank,
+  joinLabel,
+  keyAction,
   layout,
   leading,
   linkPath,
+  merge2 as merge,
+  mergeIntoParent,
   mergeText,
+  mergeWithPrevious,
   move,
   moveStep,
+  navigate,
   nodeAtLine,
+  noteText,
+  numberChildren,
   outdentNode,
   parse,
   readOptions,
   remove,
   rename,
+  setCallout,
+  setColor,
+  setFlag,
+  setNote,
+  setTheme,
   splitBranches,
+  splitLabel,
   splitLines,
   textChange,
+  themeById,
   toggleCheck,
-  viewRoot
+  toggleIcon,
+  unnumberChildren,
+  viewRoot,
+  wrapParent
 };

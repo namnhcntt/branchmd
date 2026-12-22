@@ -8,6 +8,8 @@ This is an unofficial community plugin. It follows the conventions of [markmap](
 
 ![One-sided layout](docs/screenshots/one-sided.png)
 
+![Flags, icons, numbering, notes and callouts](docs/screenshots/markers.png)
+
 ## Install
 
 ```sh
@@ -22,22 +24,35 @@ Files ending in `.mm.md` open in the mind map by default. Orca opens ordinary `.
 - Headings, bullet and ordered lists, links, bold, italic, strikethrough, inline and fenced code, tables, KaTeX math and `- [ ]` checkboxes.
 - Balanced **two-sided** layout or **one-sided** (right), switchable from the toolbar.
 - Fold, pan, zoom, fit, colour per branch, and Orca's light or dark theme.
+- Right-click a node for numbering, flags, icons and merging. Markers are plain emoji in front of the title, so they stay readable in any Markdown tool.
+- Drag a node with Alt (Option) to merge it into another: titles join, and children and body text move with them.
+- Give a branch its own colour from the right-click menu. It is stored as `<!-- color:#hex -->` after the title and applies to the subtree.
+- Seven map themes (Auto follows Orca; Vibrant, Pastel, Ocean, Sunset, Minimal, Neon Dark), saved as `markmap.theme` and carried into exports.
+- Paragraphs under a node show as a 📝 badge with a preview; click it to edit. GitHub/Obsidian callouts (`> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION) show as cards on the map, editable in place.
+- Layout changes, folding and zooming are animated (off when the system asks for reduced motion); dragging and scrolling stay immediate.
 - Export SVG, PNG or a standalone HTML file that folds and zooms offline.
 
 ### Editing on the map
 
 | Keys | Action |
 | --- | --- |
-| Tab / Enter | Add child / sibling |
-| F2 or double-click | Rename |
+| Ctrl/Cmd+Enter, Insert, Tab | Add child |
+| Enter / Shift+Enter | Add sibling below / above |
+| Ctrl/Cmd+Shift+Enter or Insert | Add parent |
+| F2 or double-click | Rename (Enter saves, Esc cancels) |
 | Delete or Backspace | Delete node and subtree |
-| Space / X | Fold / toggle checkbox |
-| Alt+↑ ↓ | Move up / down |
-| Alt+← → | Outdent / indent |
+| Arrows | Select (mirrored on the left side) |
+| Alt+↑ ↓ / Alt+← → | Move up, down / outdent, indent |
+| Ctrl/Cmd+/ or Space | Fold / unfold |
+| Alt+Shift+0, Alt+Shift+1…5 | Fold to level 1, expand to level 1…5 |
+| Ctrl/Cmd+Shift+1…5 | Toggle priority 1️⃣…5️⃣ |
+| X | Toggle checkbox |
 | Drag | Re-parent (drop on a node) or reorder (drop on its top or bottom edge) |
+| Alt+drag | Merge |
+| Ctrl/Cmd+0 or F, Ctrl/Cmd+= − | Fit, zoom |
 | Cmd/Ctrl+Z, Shift+Z, Ctrl+Y | Undo / redo |
 
-Map edits are written back as small changes to the lines involved. Frontmatter, paragraphs, quotes, comments and untouched sections are kept as written. After each edit the document is parsed again and compared with the expected tree; an edit that Markdown cannot express (a heading inside a list item, a seventh heading level) is refused instead of guessed. Paragraphs, quotes and comments are not shown as nodes; they travel with the heading or list item that contains them.
+Map edits are written back as small changes to the lines involved. Frontmatter, paragraphs, quotes, comments and untouched sections are kept as written. After each edit the document is parsed again and compared with the expected tree; an edit that Markdown cannot express (a heading inside a list item, a seventh heading level) is refused instead of guessed. Paragraphs, quotes and comments are not nodes; they travel with the heading or list item that contains them.
 
 ## Frontmatter options
 
@@ -49,6 +64,7 @@ markmap:
   initialExpandLevel: -1  # -1 expands everything
   maxWidth: 320           # node width in px; 0 for no limit
   layout: two-sided       # or right
+  theme: ocean            # auto, vibrant, pastel, ocean, sunset, minimal or neon
 ---
 ```
 
@@ -57,6 +73,9 @@ markmap:
 - A file that mixes CRLF and LF line endings is saved with one style after the first edit.
 - Desktop app only (the editor needs an isolated frame).
 - The frame has no network, so images in nodes show as their alt text and raw HTML is not rendered.
+- Merging keeps the target's checkbox, flag and priority; where both have one, the source's is dropped. A heading with sub-headings cannot merge into a list item.
+- Underlined (`===`) headings can be flagged but not numbered.
+- The host app may claim some Ctrl/Cmd shortcuts before the map sees them; the toolbar and single-key equivalents still work.
 - Code, table and math block nodes can be moved and deleted on the map; edit their content in the Markdown pane.
 
 ## Develop

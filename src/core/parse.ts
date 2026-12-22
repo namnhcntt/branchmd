@@ -1,6 +1,20 @@
 import { blockMd } from './md.ts'
+import { COLOR_COMMENT } from './themes.ts'
 
 export type NodeType = 'root' | 'heading' | 'item' | 'code' | 'table' | 'math'
+
+export const CALLOUT_TYPES = ['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION'] as const
+export type CalloutType = (typeof CALLOUT_TYPES)[number]
+
+/** A `> [!TYPE]` blockquote: lines `[start, end)`, the rest of its first line, and its unquoted body. */
+export interface Callout {
+  start: number
+  end: number
+  type: CalloutType
+  /** Obsidian's fold sign and title, kept as written. */
+  header: string
+  text: string
+}
 
 export interface MapNode {
   /** Position in the tree ("0.2.1"); stable across edits that do not reorder. */
@@ -17,6 +31,11 @@ export interface MapNode {
   /** Label as raw Markdown (code/table/math: the whole block). */
   text: string
   checked: boolean | null
+  /** The branch colour written after the label, which `text` leaves out. */
+  color: string | null
+  /** Line ranges of the plain paragraphs under the node, other than its label. */
+  notes: [number, number][]
+  callouts: Callout[]
   /** Columns before the list marker or block, and before an item's content. */
   indent: number
   contentCol: number
@@ -63,7 +82,7 @@ function frontmatterEnd(lines: string[]): number {
 
 function makeNode(type: NodeType, start: number, end: number, parent: MapNode | null): MapNode {
   return {
-    id: '', type, level: 0, start, end, textStart: start, textEnd: end, text: '', checked: null,
+    id: '', type, level: 0, start, end, textStart: start, textEnd: end, text: '', checked: null, color: null, notes: [], callouts: [],
     indent: 0, contentCol: 0, marker: '', children: [], parent
   }
 }
@@ -87,14 +106,26 @@ export function parse(source: string): Doc {
 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!
-    if (token.type === 'blockquote_open') quoted++
+    if (token.type === 'blockquote_open') {
+      if (!quoted && token.map) {
+        const start = token.map[0] + bodyStart
+        const callout = readCallout(lines, start, trimEnd(start, token.map[1] + bodyStart))
+        if (callout) container().callouts.push(callout)
+      }
+      quoted++
+    }
     if (token.type === 'blockquote_close') quoted--
     if (token.type === 'list_item_close' && !quoted) items.pop()
     if (quoted || !token.map) continue
     const start = token.map[0] + bodyStart
     const end = trimEnd(start, token.map[1] + bodyStart)
 
-    if (token.type === 'heading_open' && !items.length) {
+    if (token.type === 'paragraph_open') {
+      const owner = container()
+      // Inside an item, the first paragraph is its label.
+      const label = owner.type === 'item' && start <= owner.textStart
+      if (!label) owner.notes.push([start, end])
+    } else if (token.type === 'heading_open' && !items.length) {
       const level = Number(token.tag.slice(1))
       while (headings.length && headings[headings.length - 1]!.level >= level) {
         const closed = headings.pop()!
@@ -144,12 +175,35 @@ export function parse(source: string): Doc {
 
   const nodes = new Map<string, MapNode>()
   const index = (node: MapNode, id: string) => {
+    if (node.type === 'heading' || node.type === 'item') {
+      const color = new RegExp(`${COLOR_COMMENT.source}(?=[ \\t]*$)`).exec(node.text)
+      if (color) {
+        node.color = color[1]!
+        node.text = node.text.slice(0, color.index).trimEnd()
+      }
+    }
     node.id = id
     nodes.set(id, node)
     node.children.forEach((child, n) => index(child, `${id}.${n}`))
   }
   index(root, '0')
   return { lines, eol, frontmatter: lines.slice(0, bodyStart).join(''), bodyStart, root, nodes }
+}
+
+function readCallout(lines: string[], start: number, end: number): Callout | null {
+  const unquote = (line: string) => chomp(line).replace(/^[ \t]*>[ \t]?/, '')
+  // A quote that opens on a list marker line stays part of the label.
+  const first = /^[ \t]*>/.test(lines[start]!) ? /^\[!(\w+)\](.*)$/.exec(unquote(lines[start]!).trim()) : null
+  const type = CALLOUT_TYPES.find((t) => t === first?.[1]!.toUpperCase())
+  if (!type) return null
+  return { start, end, type, header: first![2]!, text: lines.slice(start + 1, end).map(unquote).join('\n').trimEnd() }
+}
+
+/** A node's note as the person edits it: its paragraphs without their indentation. */
+export function noteText(doc: Doc, node: MapNode): string {
+  return node.notes
+    .map(([start, end]) => doc.lines.slice(start, end).map((l) => chomp(l).replace(/^[ \t]+/, '')).join('\n'))
+    .join('\n\n')
 }
 
 /** The node drawn in the centre: a document's only top-level node stands for the document. */

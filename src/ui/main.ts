@@ -5,13 +5,18 @@ import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/s
 import { EditorView, highlightActiveLine, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import * as ops from '../core/edit.ts'
+import { dropMode, foldToLevel, keyAction, navigate, SHORTCUTS, type DropMode } from '../core/keys.ts'
+import { PRIORITIES } from '../core/markers.ts'
+import { THEMES } from '../core/themes.ts'
 import { mergeText, textChange } from '../core/merge.ts'
 import { readOptions, type Layout, type MapOptions } from '../core/options.ts'
-import { nodeAtLine, parse, viewRoot, type Doc } from '../core/parse.ts'
+import { nodeAtLine, noteText, parse, viewRoot, type Doc } from '../core/parse.ts'
 import type { Placed, ViewNode } from '../core/layout.ts'
 import { MindMap } from './map.ts'
 import { viewTree } from './view-tree.ts'
 import { toHtml, toPng, toSvg } from './export.ts'
+import { menuSections, openMenu } from './menu.ts'
+import { popover } from './popover.ts'
 
 type Mode = 'split' | 'map' | 'markdown'
 
@@ -21,6 +26,8 @@ const stage = $('stage')
 const toast = $('toast')
 const input = $<HTMLInputElement>('rename')
 const help = $('help')
+const menu = $('menu')
+const dropLabel = $('drop-label')
 
 if (!orca.document) throw new Error('this page runs as a custom editor')
 const session = await orca.document.session<string>({ merge: mergeText })
@@ -86,6 +93,7 @@ session.onReplace((value) => {
   else if (/\n/.test(value)) eol = '\n'
   replaceText(value, { annotations: [outside.of(true), Transaction.addToHistory.of(false)] })
   cancelRename()
+  notePopover.close()
   draw()
 })
 
@@ -97,15 +105,39 @@ function schedule(): void {
 
 const mode = () => (app.dataset.mode ?? 'split') as Mode
 const currentLayout = () => layoutChoice ?? options.layout
+/** A choice made while the file is read-only, else the file's, else the last one picked. */
+let themeChoice: string | null = null
+// Read once: an undone pick must not come back from what it just stored.
+let remembered = localStorage.getItem('theme') || 'auto'
+const currentTheme = () => themeChoice ?? (options.theme || remembered)
+
+function chooseTheme(id: string): void {
+  localStorage.setItem('theme', id)
+  if (id === 'auto') remembered = id
+  themeChoice = null
+  const line = id === 'auto' ? null : id
+  // `auto` is the default, so it needs no line in the file.
+  if (!session.readOnly) apply((s) => ops.setTheme(s, line))
+  // Read-only, or a frontmatter this cannot edit: still show the pick.
+  if (session.readOnly || options.theme !== (line ?? '')) themeChoice = id
+  draw()
+}
 
 function draw(): void {
   clearTimeout(pending)
   doc = parse(text())
   options = readOptions(doc.frontmatter)
-  root = viewTree(doc, options, folds)
+  const theme = currentTheme()
+  stage.dataset.theme = theme
+  stage.classList.toggle('map-dark',
+    theme === 'neon' || (theme === 'auto' && document.documentElement.classList.contains('dark')))
+  for (const button of document.querySelectorAll<HTMLElement>('[data-action^="theme-"]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.action === `theme-${theme}`))
+  }
+  root = viewTree(doc, options, folds, theme)
   if (mode() === 'markdown') return
   map.render(root, currentLayout(), options.maxWidth)
-  if (!fitted) fitted = map.fit()
+  if (!fitted) fitted = map.fit(false)
   $('layout').textContent = currentLayout() === 'right' ? 'One-sided' : 'Two-sided'
 }
 
@@ -184,7 +216,10 @@ function startRename(id: string, added = false): void {
   const width = Math.max(200, item.node.w * k + 24)
   const box = stage.getBoundingClientRect()
   input.style.left = `${Math.max(4, Math.min(box.width - width - 4, item.x * k + x))}px`
-  input.style.top = `${item.y * k + y}px`
+  // Callouts sit above the label; the box belongs over the label.
+  const cards = map.svg.querySelector(`.node[data-id="${id}"] .callouts`)
+  const above = cards ? (cards as HTMLElement).offsetHeight + 16 : 0
+  input.style.top = `${(item.y + above) * k + y}px`
   input.style.width = `${width}px`
   input.value = node.text
   input.hidden = false
@@ -228,12 +263,49 @@ input.addEventListener('keydown', (event) => {
 })
 input.addEventListener('blur', () => finishRename())
 
+// ---- Notes and callouts -------------------------------------------------------
+
+const notePopover = popover($('popover'), () => stage.focus())
+
+/** Open the editor for a node's note, or for its callout number `index`. */
+function editBlock(id: string | null, kind: 'note' | 'callout', index = 0): void {
+  const node = id ? doc.nodes.get(id) : null
+  if (!id || !node || session.readOnly || (node.type !== 'heading' && node.type !== 'item')) return
+  // The node may have moved while the editor was open, if the Markdown pane was edited.
+  const save = (edit: (s: string) => ops.EditResult): boolean => {
+    if (doc.nodes.get(id)?.text !== node.text) {
+      notify('The node changed; open the editor again')
+      return false
+    }
+    return apply(edit) !== null
+  }
+  if (kind === 'note') {
+    notePopover.open({
+      title: 'Note',
+      text: noteText(doc, node),
+      onRemove: node.notes.length ? () => save((s) => ops.setNote(s, id, '')) : null,
+      onSave: (value) => save((s) => ops.setNote(s, id, value))
+    })
+  } else {
+    const callout = node.callouts[index]
+    const at = callout ? index : null
+    notePopover.open({
+      title: 'Callout',
+      text: callout?.text ?? '',
+      type: callout?.type ?? 'NOTE',
+      onRemove: callout ? () => save((s) => ops.setCallout(s, id, at, null)) : null,
+      onSave: (value, type) => save((s) => ops.setCallout(s, id, at, type, value))
+    })
+  }
+}
+
 // ---- Operations ---------------------------------------------------------------
 
-function add(kind: 'child' | 'sibling', id = map.selected): void {
+function add(kind: 'child' | 'sibling' | 'sibling-above', id = map.selected): void {
   if (!id) id = viewRoot(doc).id
   const target = id === viewRoot(doc).id ? 'child' : kind
-  const next = apply((s) => (target === 'child' ? ops.addChild(s, id!) : ops.addSibling(s, id!)))
+  const make = { child: ops.addChild, sibling: ops.addSibling, 'sibling-above': ops.addSiblingBefore }[target]
+  const next = apply((s) => make(s, id!))
   if (next) startRename(next, true)
 }
 
@@ -245,6 +317,12 @@ const withSelection = (edit: (s: string, id: string) => ops.EditResult) => () =>
 const actions: Record<string, () => void> = {
   child: () => add('child'),
   sibling: () => add('sibling'),
+  'sibling-above': () => add('sibling-above'),
+  parent: () => {
+    const id = map.selected
+    const next = id && apply((s) => ops.wrapParent(s, id))
+    if (next) startRename(next, true)
+  },
   delete: withSelection(ops.remove),
   up: withSelection((s, id) => ops.moveStep(s, id, -1)),
   down: withSelection((s, id) => ops.moveStep(s, id, 1)),
@@ -252,6 +330,8 @@ const actions: Record<string, () => void> = {
   outdent: withSelection(ops.outdentNode),
   check: withSelection(ops.toggleCheck),
   rename: () => map.selected && startRename(map.selected),
+  note: () => editBlock(map.selected, 'note'),
+  callout: () => editBlock(map.selected, 'callout'),
   undo: () => { undo(editor); draw() },
   redo: () => { redo(editor); draw() },
   fold: () => {
@@ -332,69 +412,119 @@ document.addEventListener('click', (event) => {
 
 // ---- Keyboard -----------------------------------------------------------------
 
-function navigate(key: string): void {
-  const item = map.selected ? find(map.selected) : undefined
-  let next: Placed | undefined
-  if (!item) next = map.placed[0]
-  else if (key === 'ArrowUp' || key === 'ArrowDown') {
-    const peers = map.placed
-      .filter((p) => p.side === item.side && p.parent && item.parent && depth(p) === depth(item))
-      .sort((a, b) => a.y - b.y)
-    next = peers[peers.indexOf(item) + (key === 'ArrowUp' ? -1 : 1)]
-  } else {
-    const direction = key === 'ArrowRight' ? 1 : -1
-    next = item.side === direction || item.side === 0
-      ? map.placed.find((p) => p.parent === item && p.side === direction)
-      : item.parent ?? undefined
-  }
+function goTo(key: string): void {
+  const next = navigate(map.placed, map.selected, key)
   if (next) {
     select(next.node.id)
     map.reveal(next.node.id)
   }
 }
-const depth = (p: Placed): number => (p.parent ? depth(p.parent) + 1 : 0)
+
+function showLevel(level: number): void {
+  for (const [key, folded] of foldToLevel(root, level)) folds.set(key, folded)
+  draw()
+  // A selection that is now folded away moves up to its nearest visible ancestor.
+  let id = map.selected
+  while (id && !find(id)) id = id.includes('.') ? id.slice(0, id.lastIndexOf('.')) : null
+  map.select(id)
+  map.fit()
+}
 
 stage.addEventListener('keydown', (event) => {
-  const mod = event.metaKey || event.ctrlKey
-  const key = event.key
-  let action: string | undefined
-  if (mod && key.toLowerCase() === 'z') action = event.shiftKey ? 'redo' : 'undo'
-  else if (mod && key.toLowerCase() === 'y') action = 'redo'
-  else if (mod) return
-  else if (event.altKey) {
-    // "Deeper" points away from the centre, so it flips on the left side.
-    const left = find(map.selected ?? '')?.side === -1
-    if (key === 'ArrowUp') action = 'up'
-    else if (key === 'ArrowDown') action = 'down'
-    else if (key === 'ArrowRight') action = left ? 'outdent' : 'indent'
-    else if (key === 'ArrowLeft') action = left ? 'indent' : 'outdent'
-  } else if (key.startsWith('Arrow')) {
-    event.preventDefault()
-    return navigate(key)
-  } else {
-    action = ({
-      Tab: 'child', Enter: 'sibling', F2: 'rename', Delete: 'delete', Backspace: 'delete', ' ': 'fold',
-      x: 'check', f: 'fit', '?': 'help', '+': 'zoom-in', '=': 'zoom-in', '-': 'zoom-out'
-    } as Record<string, string>)[key]
-    if (key === 'Escape') help.hidden = true
-  }
+  if (event.isComposing) return
+  const action = keyAction(event, find(map.selected ?? '')?.side === -1)
   if (!action) return
+  if (action === 'escape') {
+    help.hidden = true
+    return
+  }
   event.preventDefault()
-  actions[action]!()
+  if (action.startsWith('nav-')) return goTo(action.slice(4))
+  if (action.startsWith('level-')) showLevel(Number(action.slice(6)))
+  else if (action.startsWith('priority-')) {
+    withSelection((s, id) => ops.toggleIcon(s, id, PRIORITIES[Number(action.slice(9)) - 1]!))()
+  } else actions[action]!()
   if (!renaming) stage.focus()
 })
 
-// ---- Pointer: select, pan, drag to move ----------------------------------------
+// ---- Context menu ---------------------------------------------------------------
+
+let menuFor: string | null = null
+
+function closeMenu(focus = true): void {
+  if (menu.hidden) return
+  menu.hidden = true
+  menuFor = null
+  if (focus) stage.focus()
+}
+
+map.svg.addEventListener('contextmenu', (event) => {
+  event.preventDefault()
+  finishRename()
+  const id = nodeFrom(event.target as Element)
+  const node = id ? doc.nodes.get(id) : null
+  if (!id || !node) return closeMenu()
+  select(id)
+  menuFor = id
+  openMenu(menu, menuSections(node, !!find(id)?.node.folded, session.readOnly), event.clientX, event.clientY)
+})
+
+const commands: Record<string, (s: string, id: string, value: string) => ops.EditResult> = {
+  'merge-parent': ops.mergeIntoParent,
+  'merge-previous': ops.mergeWithPrevious,
+  number: ops.numberChildren,
+  unnumber: ops.unnumberChildren,
+  flag: (s, id, value) => ops.setFlag(s, id, value || null),
+  icon: ops.toggleIcon,
+  color: (s, id, value) => ops.setColor(s, id, value || null),
+  'clear-icons': ops.clearIcons
+}
+
+menu.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-command]')
+  const id = menuFor
+  if (!button || !id) return
+  const [name, value = ''] = button.dataset.command!.split(':')
+  closeMenu()
+  select(id)
+  const command = commands[name!]
+  if (command) apply((s) => command(s, id, value))
+  else actions[name!]!()
+})
+menu.addEventListener('keydown', (event) => {
+  event.stopPropagation()
+  if (event.key === 'Escape' || event.key === 'Tab') {
+    event.preventDefault()
+    closeMenu()
+  } else if (event.key.startsWith('Arrow')) {
+    event.preventDefault()
+    const buttons = [...menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')]
+    const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1
+    const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    buttons[(at + step + buttons.length) % buttons.length]?.focus()
+  }
+})
+menu.addEventListener('contextmenu', (event) => event.preventDefault())
+document.addEventListener('pointerdown', (event) => {
+  if (!menu.contains(event.target as Node)) closeMenu(false)
+}, true)
+window.addEventListener('blur', () => closeMenu(false))
+window.addEventListener('resize', () => closeMenu(false))
+map.svg.addEventListener('wheel', () => closeMenu(), { passive: true })
+
+// ---- Pointer: select, pan, drag to move or merge --------------------------------
 
 interface Drag { id: string | null; x: number; y: number; moved: boolean }
 let drag: Drag | null = null
-let drop: { id: string; position: ops.DropPosition } | null = null
+let drop: { id: string; position: DropMode } | null = null
+let pointer = { x: 0, y: 0 }
 
 const nodeFrom = (target: Element | null) => target?.closest('.node')?.getAttribute('data-id') ?? null
 
 map.svg.addEventListener('pointerdown', (event) => {
   const target = event.target as Element
-  if (event.button !== 0 || target.closest('.fold, .check, a')) return
+  // Ctrl+click opens the menu on macOS and must not start a drag.
+  if (event.button !== 0 || event.ctrlKey || target.closest('.fold, .check, a, .callout, .note-badge')) return
   event.preventDefault()
   finishRename()
   stage.focus()
@@ -404,10 +534,32 @@ map.svg.addEventListener('pointerdown', (event) => {
   map.svg.setPointerCapture(event.pointerId)
 })
 
+const DROP_LABELS: Record<DropMode, string> = {
+  before: 'Before', child: 'Child', after: 'After', merge: 'Merge (Alt)'
+}
+
 function clearDrop(): void {
   drop = null
-  map.svg.querySelectorAll('.drop-child, .drop-before, .drop-after').forEach((n) =>
-    n.classList.remove('drop-child', 'drop-before', 'drop-after'))
+  dropLabel.hidden = true
+  map.svg.querySelectorAll('.drop-child, .drop-before, .drop-after, .drop-merge').forEach((n) =>
+    n.classList.remove('drop-child', 'drop-before', 'drop-after', 'drop-merge'))
+}
+
+/** Show what dropping here would do. Also run when Alt changes without the pointer moving. */
+function aim(alt: boolean): void {
+  clearDrop()
+  if (!drag?.moved || !drag.id || session.readOnly) return
+  const over = document.elementFromPoint(pointer.x, pointer.y)?.closest('.node')
+  const id = over?.getAttribute('data-id')
+  if (!over || !id || id === drag.id || id.startsWith(`${drag.id}.`)) return
+  const box = over.querySelector('.hit')!.getBoundingClientRect()
+  const position = dropMode((pointer.y - box.top) / box.height, alt, id === viewRoot(doc).id)
+  drop = { id, position }
+  over.classList.add(`drop-${position}`)
+  dropLabel.textContent = position === 'merge' ? DROP_LABELS.merge : `${DROP_LABELS[position]} · hold Alt to merge`
+  dropLabel.hidden = false
+  dropLabel.style.left = `${Math.min(pointer.x + 14, window.innerWidth - dropLabel.offsetWidth - 4)}px`
+  dropLabel.style.top = `${Math.min(pointer.y + 16, window.innerHeight - dropLabel.offsetHeight - 4)}px`
 }
 
 map.svg.addEventListener('pointermove', (event) => {
@@ -422,23 +574,30 @@ map.svg.addEventListener('pointermove', (event) => {
     drag.y = event.clientY
     return
   }
-  clearDrop()
-  const over = document.elementFromPoint(event.clientX, event.clientY)?.closest('.node')
-  const id = over?.getAttribute('data-id')
-  if (!over || !id || id === drag.id || id.startsWith(`${drag.id}.`) || session.readOnly) return
-  const box = over.querySelector('.hit')!.getBoundingClientRect()
-  const at = (event.clientY - box.top) / box.height
-  const position = id === viewRoot(doc).id ? 'child' : at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'child'
-  drop = { id, position }
-  over.classList.add(`drop-${position}`)
+  pointer = { x: event.clientX, y: event.clientY }
+  aim(event.altKey)
 })
 
-map.svg.addEventListener('pointerup', () => {
+const altChanged = (event: KeyboardEvent) => {
+  if (event.key !== 'Alt' || !drag?.moved) return
+  event.preventDefault()
+  aim(event.type === 'keydown')
+}
+window.addEventListener('keydown', altChanged)
+window.addEventListener('keyup', altChanged)
+
+map.svg.addEventListener('pointerup', (event) => {
+  if (drag?.moved && drag.id) {
+    pointer = { x: event.clientX, y: event.clientY }
+    aim(event.altKey)
+  }
   const from = drag
   const to = drop
   drag = null
   clearDrop()
-  if (from?.moved && from.id && to) apply((s) => ops.move(s, from.id!, to.id, to.position))
+  if (!from?.moved || !from.id || !to) return
+  const { id, position } = to
+  apply((s) => (position === 'merge' ? ops.merge(s, from.id!, id) : ops.move(s, from.id!, id, position)))
 })
 map.svg.addEventListener('pointercancel', () => {
   drag = null
@@ -447,7 +606,7 @@ map.svg.addEventListener('pointercancel', () => {
 
 map.svg.addEventListener('dblclick', () => {
   // Pointer capture retargets the event, so use the selection the first click made.
-  if (map.selected) startRename(map.selected)
+  if (map.selected && $('popover').hidden) startRename(map.selected)
 })
 
 stage.addEventListener('click', (event) => {
@@ -460,8 +619,14 @@ stage.addEventListener('click', (event) => {
     else notify('Only web and mail links open from the map')
     return
   }
-  const id = target.closest('.check') && nodeFrom(target)
-  if (id) apply((s) => ops.toggleCheck(s, id))
+  const id = nodeFrom(target)
+  if (!id) return
+  const card = target.closest<HTMLElement>('.callout')
+  if (target.closest('.check')) apply((s) => ops.toggleCheck(s, id))
+  else if (card || target.closest('.note-badge')) {
+    select(id)
+    editBlock(id, card ? 'callout' : 'note', Number(card?.dataset.callout ?? 0))
+  }
 })
 
 // ---- Splitter and start --------------------------------------------------------
@@ -484,6 +649,22 @@ new ResizeObserver(() => {
 }).observe(stage)
 
 $('readonly').hidden = !session.readOnly
+new MutationObserver(() => draw()).observe(document.documentElement, { attributeFilter: ['class'] })
+for (const theme of THEMES) {
+  const button = $('themes').appendChild(document.createElement('button'))
+  button.dataset.action = `theme-${theme.id}`
+  button.textContent = theme.name
+  const dots = button.appendChild(document.createElement('span'))
+  dots.className = 'dots'
+  for (const color of theme.palette.slice(0, 4)) {
+    dots.appendChild(document.createElement('span')).style.background = color
+  }
+  actions[`theme-${theme.id}`] = () => chooseTheme(theme.id)
+}
+for (const [keys, does] of SHORTCUTS) {
+  const row = $('shortcuts').appendChild(document.createElement('tr'))
+  for (const cell of [keys, does]) row.appendChild(document.createElement('td')).textContent = cell
+}
 setMode((localStorage.getItem('mode') as Mode | null) ?? 'split')
 draw()
 // Math fonts load on first use; measure again with them.
@@ -491,4 +672,5 @@ document.fonts.addEventListener('loadingdone', () => {
   map.clearSizes()
   fitted = false
   draw()
+  map.settle()
 })

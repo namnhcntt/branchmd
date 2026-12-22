@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "markmap",
   "name": "Markmap Mind Map",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Edit Markdown and an interactive mind map side by side, two-way, with one-sided or balanced two-sided layout. Unofficial, community plugin.",
   "license": "MIT",
   "repository": "https://github.com/namnhcntt/orca-markmap",
@@ -49,6 +49,11 @@
       "path": "docs/screenshots/one-sided.png",
       "alt": "Markdown editor beside a one-sided mind map with every branch to the right",
       "caption": "One-sided layout"
+    },
+    {
+      "path": "docs/screenshots/markers.png",
+      "alt": "Mind map with flags, icons, numbered branches, a note badge, a warning callout and a custom branch colour",
+      "caption": "Flags, icons, notes and callouts"
     }
   ]
 }

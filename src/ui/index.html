@@ -20,7 +20,7 @@
     <button data-action="fold-all">Fold all</button>
     <button data-action="expand-all">Expand</button>
     <span class="gap"></span>
-    <button data-action="child" title="Add child (Tab)">+ Child</button>
+    <button data-action="child" title="Add child (Ctrl+Enter)">+ Child</button>
     <button data-action="sibling" title="Add sibling (Enter)">+ Sibling</button>
     <button data-action="delete" title="Delete (Del)">Delete</button>
     <button data-action="up" title="Move up (Alt+↑)">↑</button>
@@ -30,6 +30,10 @@
     <button data-action="undo" title="Undo (Cmd/Ctrl+Z)">↶</button>
     <button data-action="redo" title="Redo (Cmd/Ctrl+Shift+Z)">↷</button>
     <span class="gap"></span>
+    <details>
+      <summary>Theme ▾</summary>
+      <div id="themes"></div>
+    </details>
     <details>
       <summary>Export ▾</summary>
       <div>
@@ -47,21 +51,21 @@
     <div id="stage" tabindex="0" aria-label="Mind map">
       <input id="rename" hidden aria-label="Node text">
       <div id="help" hidden>
-        <table>
-          <tr><td>Tab</td><td>Add child</td></tr>
-          <tr><td>Enter</td><td>Add sibling</td></tr>
-          <tr><td>F2 / double-click</td><td>Rename</td></tr>
-          <tr><td>Delete / Backspace</td><td>Delete node and subtree</td></tr>
-          <tr><td>Arrows</td><td>Select</td></tr>
-          <tr><td>Space</td><td>Fold / unfold</td></tr>
-          <tr><td>X</td><td>Toggle checkbox</td></tr>
-          <tr><td>Alt+↑ / Alt+↓</td><td>Move up / down</td></tr>
-          <tr><td>Alt+← / Alt+→</td><td>Outdent / indent</td></tr>
-          <tr><td>Drag a node</td><td>Re-parent or reorder</td></tr>
-          <tr><td>Cmd/Ctrl+Z, +Shift+Z, Ctrl+Y</td><td>Undo / redo</td></tr>
-          <tr><td>Scroll, pinch, F</td><td>Pan, zoom, fit</td></tr>
-        </table>
+        <table id="shortcuts"></table>
       </div>
+    </div>
+  </div>
+  <div id="menu" role="menu" aria-label="Node actions" hidden></div>
+  <div id="drop-label" hidden></div>
+  <div id="popover" role="dialog" aria-labelledby="popover-title" hidden>
+    <h2 id="popover-title"></h2>
+    <select aria-label="Callout type"></select>
+    <textarea rows="7" aria-label="Text"></textarea>
+    <div>
+      <button data-popover="remove">Remove</button>
+      <span></span>
+      <button data-popover="cancel">Cancel (Esc)</button>
+      <button data-popover="save">Save (Ctrl/Cmd+Enter)</button>
     </div>
   </div>
   <div id="toast" role="status"></div>

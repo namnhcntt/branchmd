@@ -1,4 +1,5 @@
 import { parse as parseYaml } from 'yaml'
+import { THEMES } from './themes.ts'
 
 export type Layout = 'two-sided' | 'right'
 
@@ -8,10 +9,12 @@ export interface MapOptions {
   maxWidth: number
   layout: Layout
   title: string
+  /** `markmap.theme`; empty when the file names none. */
+  theme: string
 }
 
 export const DEFAULTS: MapOptions = {
-  colorFreezeLevel: 2, initialExpandLevel: -1, maxWidth: 320, layout: 'two-sided', title: ''
+  colorFreezeLevel: 2, initialExpandLevel: -1, maxWidth: 320, layout: 'two-sided', title: '', theme: ''
 }
 
 /** `markmap:` options from the YAML frontmatter; anything missing or malformed keeps its default. */
@@ -31,6 +34,7 @@ export function readOptions(frontmatter: string): MapOptions {
   }
   // markmap uses 0 for "no limit".
   if (options.maxWidth <= 0) options.maxWidth = 2000
+  if (THEMES.some((t) => t.id === markmap.theme)) options.theme = markmap.theme
   const layout = markmap.layout ?? data.layout
   if (layout === 'right' || layout === 'one-sided') options.layout = 'right'
   if (layout === 'two-sided' || layout === 'balanced') options.layout = 'two-sided'

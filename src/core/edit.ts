@@ -1,4 +1,8 @@
-import { ITEM_PREFIX, chomp, columns, isBlank, leading, parse, type Doc, type MapNode, type NodeType } from './parse.ts'
+import { blockMd } from './md.ts'
+import { COLOR_COMMENT, BRANCH_COLORS, THEMES, colorComment } from './themes.ts'
+import { parse as parseYaml } from 'yaml'
+import { FLAGS, PRIORITIES, ICONS, joinLabel, splitLabel, type Label } from './markers.ts'
+import { CALLOUT_TYPES, ITEM_PREFIX, chomp, columns, isBlank, leading, noteText, parse, type CalloutType, type Doc, type MapNode, type NodeType } from './parse.ts'
 
 /** An edit the Markdown cannot express without changing something else. */
 export class EditRefused extends Error {}
@@ -17,6 +21,7 @@ interface Shape {
   level: number
   text: string
   checked: boolean | null
+  color: string | null
   children: Shape[]
   mark?: boolean
 }
@@ -30,13 +35,14 @@ function shapeOf(node: MapNode, marked?: MapNode): Shape {
       ? node.text.split(/\r?\n|\r/).map((l) => l.trim()).join('\n').trim()
       : node.text.trim(),
     checked: node.checked,
+    color: node.color,
     mark: node === marked,
     children: node.children.map((c) => shapeOf(c, marked))
   }
 }
 
 const bare = (shape: Shape): unknown => [
-  shape.type, shape.level, shape.text, shape.checked, shape.children.map(bare)
+  shape.type, shape.level, shape.text, shape.checked, shape.color, shape.children.map(bare)
 ]
 
 function findMarked(shape: Shape, id = '0'): string | null {
@@ -79,11 +85,16 @@ function verify(doc: Doc, lines: string[], expected: Shape): EditResult {
 
 const oneLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, ' ').trim()
 
-/** A label that stays a label: one line, and no leading block syntax. */
-export function cleanLabel(text: string): string {
-  return oneLine(text)
+/** Escape block syntax at the start of a label. */
+function escapeStart(text: string): string {
+  return text
     .replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2')
     .replace(/^(?=([-+*]|#{1,6})(\s|$)|>|```|~~~|([-*_])(\s*\3){2,}\s*$|=+\s*$|\[[ xX]\](\s|$))/, '\\')
+}
+
+/** A label that stays a label: one line, and no leading block syntax. */
+export function cleanLabel(text: string): string {
+  return escapeStart(oneLine(text))
 }
 
 export function rename(source: string, id: string, label: string): EditResult {
@@ -99,11 +110,11 @@ export function rename(source: string, id: string, label: string): EditResult {
       // After `## ` everything is literal, so "1. Intro" needs no escaping.
       text = oneLine(label)
       const bom = first.startsWith('\uFEFF') ? '\uFEFF' : ''
-      lines[node.start] = `${bom}${atx[1]} ${text}${atx[4] ?? ''}${ending}`
+      lines[node.start] = `${bom}${atx[1]} ${text}${text ? colorComment(node.color) : ''}${atx[4] ?? ''}${ending}`
     } else {
       if (!text) throw new EditRefused('A heading underlined with === or --- needs a title')
       // Setext: keep the underline, which is the last line.
-      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text + ending)
+      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text + colorComment(node.color) + ending)
     }
   } else if (node.type === 'item') {
     const onMarkerLine = node.textStart === node.start
@@ -111,17 +122,18 @@ export function rename(source: string, id: string, label: string): EditResult {
       ? ITEM_PREFIX.exec(chomp(first))![0].replace(/([-*+.)\]])$/, '$1 ')
       : leading(first)
     // A quote, comment or `#` after the marker is not part of the label and would be overwritten.
-    const written = onMarkerLine ? chomp(first).replace(ITEM_PREFIX, '') : chomp(first)
+    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, '') : chomp(first)).replace(COLOR_COMMENT, '')
     if (!node.text.startsWith(written.trim())) {
       throw new EditRefused('Edit this item in the Markdown pane')
     }
     const count = node.text ? node.textEnd - node.textStart : 1
-    lines.splice(node.textStart, count, prefix + text + ending)
+    lines.splice(node.textStart, count, prefix + text + (text ? colorComment(node.color) : '') + ending)
   } else {
     throw new EditRefused('Edit code, tables and math in the Markdown pane')
   }
   const expected = shapeOf(doc.root, node)
   shapeAt(expected, id).text = text
+  if (!text) shapeAt(expected, id).color = null
   return verify(doc, lines, expected)
 }
 
@@ -165,14 +177,14 @@ const isListLine = (line: string | undefined) => line !== undefined && ITEM_PREF
 const isHeadingLine = (line: string | undefined) => line !== undefined && /^ {0,3}#{1,6}([ \t]|\r?$)/.test(chomp(line))
 
 /** Insert a block at `at`, padding with blank lines where Markdown would otherwise merge it. */
-function paste(doc: Doc, lines: string[], at: number, block: string[], isList: boolean, loose: boolean): void {
+function paste(doc: Doc, lines: string[], at: number, block: string[], isList: boolean, loose: boolean, endsList = isList): void {
   const out = block.map((l) => (/[\r\n]$/.test(l) ? l : l + doc.eol))
   const before = lines[at - 1]
   const after = lines[at]
   if (at > 0 && !/[\r\n]$/.test(lines[at - 1]!)) lines[at - 1] += doc.eol
-  const listNeighbour = (l: string | undefined) => isList && !loose && (isListLine(l) || isHeadingLine(l))
-  if (before !== undefined && !isBlank(before) && !listNeighbour(before)) out.unshift(doc.eol)
-  if (after !== undefined && !isBlank(after) && !listNeighbour(after)) out.push(doc.eol)
+  const listNeighbour = (l: string | undefined, list: boolean) => list && !loose && (isListLine(l) || isHeadingLine(l))
+  if (before !== undefined && !isBlank(before) && !listNeighbour(before, isList)) out.unshift(doc.eol)
+  if (after !== undefined && !isBlank(after) && !listNeighbour(after, endsList)) out.push(doc.eol)
   // Keep a loose list loose.
   if (loose && after !== undefined && isBlank(before) && isListLine(after)) out.push(doc.eol)
   lines.splice(at, 0, ...out)
@@ -201,7 +213,7 @@ function contentSlot(doc: Doc, parent: MapNode): { index: number; line: number }
 }
 
 const blank = (type: NodeType, level: number, text: string): Shape => ({
-  type, level, text, checked: null, children: [], mark: true
+  type, level, text, checked: null, color: null, children: [], mark: true
 })
 
 function insert(doc: Doc, parent: MapNode, after: MapNode | null, label: string): EditResult {
@@ -297,7 +309,7 @@ function relevel(block: string[], node: MapNode, delta: number): string[] {
     } else {
       // Setext becomes ATX; later lines are edited first, so earlier offsets stay valid.
       const end = heading.textEnd - node.start
-      out.splice(at, end - at, `${'#'.repeat(level)} ${heading.text}${/\r?\n$/.exec(out[end - 1]!)?.[0] ?? ''}`)
+      out.splice(at, end - at, `${'#'.repeat(level)} ${heading.text}${colorComment(heading.color)}${/\r?\n$/.exec(out[end - 1]!)?.[0] ?? ''}`)
     }
   }
   const later = (heading: MapNode) => [...heading.children].reverse().forEach((c) => {
@@ -409,4 +421,515 @@ export function outdentNode(source: string, id: string): EditResult {
     throw new EditRefused('Cannot outdent further')
   }
   return move(source, id, parent.id, 'after')
+}
+
+const isContainer = (node: MapNode) => node.type === 'heading' || node.type === 'item'
+const isAtx = (line: string) => /^\uFEFF?[ \t]{0,3}#{1,6}([ \t]|\r?\n?$)/.test(line)
+
+/** Where the label starts on its first line: after `## `, a list marker and checkbox, or indentation. */
+function labelColumn(doc: Doc, node: MapNode): number {
+  const line = chomp(doc.lines[node.textStart]!)
+  if (node.type === 'heading') {
+    const atx = /^\uFEFF?[ \t]{0,3}#{1,6}([ \t]+|$)/.exec(line)
+    return atx ? atx[0].length : (/^\uFEFF?[ \t]*/.exec(line)![0]).length
+  }
+  if (node.textStart !== node.start) return leading(line).length
+  const prefix = ITEM_PREFIX.exec(line.replace(/^\uFEFF/, ''))![0]
+  const column = prefix.length + (line.startsWith('\uFEFF') ? 1 : 0)
+  // A quote, comment or `#` after the marker is not part of the label and would be overwritten.
+  if (!node.text.startsWith(line.slice(column).replace(COLOR_COMMENT, '').trim())) throw new EditRefused('Edit this item in the Markdown pane')
+  return column
+}
+
+/** Rewrite the markers in front of a title; the rest of the line stays byte for byte. */
+function mark(source: string, id: string, change: (label: Label) => void): EditResult {
+  const doc = parse(source)
+  const node = get(doc, id)
+  if (!isContainer(node)) throw new EditRefused('Mark headings and list items')
+  const heading = node.type === 'heading'
+  const column = labelColumn(doc, node)
+  const lines = [...doc.lines]
+  const first = lines[node.textStart]!
+  const body = chomp(first)
+  const written = splitLabel(body.slice(column), heading)
+  const parsed = splitLabel(node.text, heading)
+  change(written)
+  change(parsed)
+  const escape = (text: string) => (heading && isAtx(first) ? text : escapeStart(text))
+  let head = body.slice(0, column)
+  const next = escape(joinLabel(written))
+  if (next && !/(^\uFEFF?|[ \t])$/.test(head)) head += ' '
+  lines[node.textStart] = head + next + first.slice(body.length)
+  const expected = shapeOf(doc.root, node)
+  shapeAt(expected, id).text = escape(joinLabel(parsed))
+  return verify(doc, lines, expected)
+}
+
+/** One flag per node: a new one replaces the old; null clears it. */
+export function setFlag(source: string, id: string, flag: string | null): EditResult {
+  if (flag && !FLAGS.some((f) => f.icon === flag)) throw new EditRefused('Unknown flag')
+  return mark(source, id, (label) => { label.flag = flag })
+}
+
+/** Priorities share one slot; other icons switch on and off independently. */
+export function toggleIcon(source: string, id: string, icon: string): EditResult {
+  if (PRIORITIES.includes(icon)) {
+    return mark(source, id, (label) => { label.priority = label.priority === icon ? null : icon })
+  }
+  if (!ICONS.some((i) => i.icon === icon)) throw new EditRefused('Unknown icon')
+  return mark(source, id, (label) => {
+    label.icons = label.icons.includes(icon) ? label.icons.filter((i) => i !== icon) : [...label.icons, icon]
+  })
+}
+
+export function clearIcons(source: string, id: string): EditResult {
+  return mark(source, id, (label) => {
+    label.priority = null
+    label.icons = []
+  })
+}
+
+/** Change an item's list marker, moving its content with the new content column. */
+function setMarker(lines: string[], node: MapNode, marker: string): void {
+  const line = lines[node.start]!
+  const found = /^(\uFEFF?[ \t]*)([-*+]|\d{1,9}[.)])/.exec(line)!
+  lines[node.start] = found[1] + marker + line.slice(found[0].length)
+  const delta = marker.length - node.marker.length
+  if (!delta) return
+  for (let i = node.start + 1; i < node.end; i++) {
+    const space = leading(lines[i]!)
+    // Lines left of the content column are lazy continuations and stay where they are.
+    if (!isBlank(lines[i]) && columns(space) >= node.contentCol) {
+      lines[i] = ' '.repeat(columns(space) + delta) + lines[i]!.slice(space.length)
+    }
+  }
+}
+
+/** Number (or unnumber) a node's child items and child headings. */
+function renumber(source: string, id: string, numbered: boolean): EditResult {
+  const doc = parse(source)
+  const parent = doc.nodes.get(id)
+  if (!parent || !(parent.type === 'root' || isContainer(parent)) || !parent.children.some(isContainer)) {
+    throw new EditRefused('There are no headings or list items to number')
+  }
+  const expected = shapeOf(doc.root, parent.type === 'root' ? undefined : parent)
+  const lines = [...doc.lines]
+  let items = parent.children.filter((c) => c.type === 'item').length
+  let headings = parent.children.filter((c) => c.type === 'heading').length
+  // Bottom-up, so earlier line offsets stay valid.
+  for (let n = parent.children.length - 1; n >= 0; n--) {
+    const child = parent.children[n]!
+    if (child.type === 'item') {
+      const ordered = /^\d/.test(child.marker)
+      const marker = numbered ? `${items--}.` : ordered ? '-' : child.marker
+      setMarker(lines, child, marker)
+    } else if (child.type === 'heading') {
+      const number = numbered ? String(headings--) : null
+      const column = labelColumn(doc, child)
+      const first = lines[child.textStart]!
+      const body = chomp(first)
+      const label = (text: string) => joinLabel({ ...splitLabel(text, true), number })
+      let head = body.slice(0, column)
+      if (number && !/(^\uFEFF?|[ \t])$/.test(head)) head += ' '
+      // "1. x" on a setext title line would start a list.
+      if (number && !isAtx(first)) throw new EditRefused('Underlined headings cannot be numbered; use # headings')
+      lines[child.textStart] = head + label(body.slice(column)) + first.slice(body.length)
+      shapeAt(expected, child.id).text = label(child.text)
+    }
+  }
+  return verify(doc, lines, expected)
+}
+
+export const numberChildren = (source: string, id: string): EditResult => renumber(source, id, true)
+export const unnumberChildren = (source: string, id: string): EditResult => renumber(source, id, false)
+
+export function addSiblingBefore(source: string, id: string, label = 'New node'): EditResult {
+  const doc = parse(source)
+  const node = get(doc, id)
+  if (!isContainer(node)) throw new EditRefused('Add siblings next to headings and list items')
+  const expected = shapeOf(doc.root)
+  const lines = [...doc.lines]
+  let shape: Shape
+  if (node.type === 'heading') {
+    shape = blank('heading', node.level, oneLine(label))
+    paste(doc, lines, node.start, [`${'#'.repeat(node.level)} ${shape.text}`], false, false)
+  } else {
+    shape = blank('item', 0, cleanLabel(label))
+    const box = node.checked === null ? '' : '[ ] '
+    if (box) shape.checked = false
+    paste(doc, lines, node.start, [`${' '.repeat(node.indent)}${node.marker} ${box}${shape.text}`], true, isLoose(doc, node))
+  }
+  shapeAt(expected, node.parent!.id).children.splice(indexOf(id), 0, shape)
+  return verify(doc, lines, expected)
+}
+
+/** Put a new node where this one is, and this one (with its subtree) under it. */
+export function wrapParent(source: string, id: string, label = 'New node'): EditResult {
+  const doc = parse(source)
+  const node = get(doc, id)
+  if (!isContainer(node)) throw new EditRefused('Only headings and list items can get a parent')
+  const expected = shapeOf(doc.root)
+  const siblings = shapeAt(expected, node.parent!.id).children
+  const child = siblings[indexOf(id)]!
+  const lines = [...doc.lines]
+  let shape: Shape
+  if (node.type === 'heading') {
+    shape = blank('heading', node.level, oneLine(label))
+    const block = relevel(doc.lines.slice(node.start, node.end), node, 1)
+    shiftLevels(child, 1)
+    lines.splice(node.start, node.end - node.start, `${'#'.repeat(node.level)} ${shape.text}${doc.eol}`, doc.eol, ...block)
+  } else {
+    shape = blank('item', 0, cleanLabel(label))
+    const own = [...doc.lines]
+    // A nested ordered list can only start at 1.
+    if (/^\d/.test(node.marker)) setMarker(own, node, '1.')
+    const block = reindent(own.slice(node.start, node.end), node.indent, node.indent + node.marker.length + 1)
+    lines.splice(node.start, node.end - node.start,
+      `${' '.repeat(node.indent)}${node.marker} ${shape.text}${doc.eol}`, ...block)
+  }
+  shape.children = [child]
+  siblings[indexOf(id)] = shape
+  return verify(doc, lines, expected)
+}
+
+/** Every piece of text in a document, ignoring where it sits: what a merge must not lose or fuse. */
+function contents(source: string): string[] {
+  const doc = parse(source)
+  let quoted = 0
+  const out: string[] = []
+  for (const token of blockMd.parse(doc.lines.slice(doc.bodyStart).join('').replace(/^\uFEFF/, ''), {})) {
+    if (token.type === 'blockquote_open') quoted++
+    if (token.type === 'blockquote_close') quoted--
+    if (!['inline', 'html_block', 'fence', 'code_block', 'math_block', 'hr'].includes(token.type)) continue
+    const text = token.content.replace(new RegExp(COLOR_COMMENT.source, 'g'), '').replace(/^\[[ xX]\]([ \t\r\n]+|$)/, '').split('\n').map((l) => l.trim()).join(' ').trim()
+    if (text || token.type !== 'inline') out.push(`${quoted} ${token.type === 'inline' ? '' : token.type} ${text}`)
+  }
+  return out
+}
+
+/** The label of a merged pair: both titles, and the target's markers winning over the source's. */
+function mergedLabel(target: MapNode, source: MapNode): string {
+  const a = splitLabel(target.text, target.type === 'heading')
+  const b = splitLabel(source.text, source.type === 'heading')
+  return joinLabel({
+    number: a.number,
+    flag: a.flag ?? b.flag,
+    priority: a.priority ?? b.priority,
+    icons: [...new Set([...a.icons, ...b.icons])],
+    rest: [a.rest.trim(), b.rest.trim()].filter(Boolean).join(' — ')
+  })
+}
+
+const trimBlank = (block: string[]): string[] => {
+  let start = 0
+  let end = block.length
+  while (start < end && isBlank(block[start])) start++
+  while (end > start && isBlank(block[end - 1])) end--
+  return block.slice(start, end)
+}
+
+function append(doc: Doc, lines: string[], at: number, block: string[]): void {
+  const body = trimBlank(block)
+  if (!body.length) return
+  paste(doc, lines, at, body, isListLine(body[0]), false, isListLine(body[body.length - 1]) && !isHeadingLine(lines[at]))
+}
+
+/** Fold `id` into `targetId`: titles join, children and body text move across, and `id` goes. */
+export function merge(source: string, id: string, targetId: string): EditResult {
+  const doc = parse(source)
+  const node = get(doc, id)
+  const target = get(doc, targetId)
+  if (targetId === id || targetId.startsWith(`${id}.`)) throw new EditRefused('A node cannot merge into itself')
+  if (!isContainer(node) || !isContainer(target)) throw new EditRefused('Only headings and list items can merge')
+  const firstSub = node.children.findIndex((c) => c.type === 'heading')
+  if (target.type === 'item' && firstSub >= 0) throw new EditRefused('A heading with sub-headings cannot merge into a list item')
+  // Refuse labels that share their line with other syntax, on both sides.
+  labelColumn(doc, node)
+  labelColumn(doc, target)
+
+  const subs = firstSub < 0 ? [] : node.children.slice(firstSub)
+  const delta = target.level - node.level
+  const textEnd = node.text || node.type === 'heading' ? node.textEnd : node.start + 1
+  let head = doc.lines.slice(textEnd, subs[0]?.start ?? node.end)
+  if (node.type === 'item') head = reindent(head, node.contentCol, target.type === 'item' ? target.contentCol : 0)
+  else if (target.type === 'item') head = reindent(head, 0, target.contentCol)
+  const tail = subs.flatMap((child, n) => {
+    const block = relevel(doc.lines.slice(child.start, subs[n + 1]?.start ?? node.end), child, delta)
+    return n < subs.length - 1 ? block : [...trimBlank(block)]
+  })
+
+  // Remove the source first and read again: the target may be its parent.
+  const rest = [...doc.lines]
+  const removed = cut(rest, node.start, node.end)
+  const without = parse(join(doc, rest))
+  const at = target.start < node.start ? target.start : target.start - removed
+  const found = [...without.nodes.values()].find((n) => n.start === at && n.type === target.type && n.level === target.level)
+  if (!found) throw new EditRefused('These two nodes cannot be merged without altering other content')
+
+  const lines = [...without.lines]
+  const ownSub = found.children.find((c) => c.type === 'heading')
+  // Bottom-up: sub-headings, then the body, then the title.
+  append(without, lines, found.end, tail)
+  if (found.type === 'heading' && ownSub) append(without, lines, ownSub.start, head)
+  else append(without, lines, found.end, head) // above the sub-headings just appended
+
+  const label = mergedLabel(target, node)
+  const first = without.lines[found.textStart]!
+  const atx = found.type === 'heading' && isAtx(first)
+  const text = atx ? label : escapeStart(label)
+  const column = labelColumn(without, found)
+  const body = chomp(first)
+  let prefix = body.slice(0, column)
+  if (text && !/(^\uFEFF?|[ \t])$/.test(prefix)) prefix += ' '
+  // A target without a checkbox takes the source's, so a task stays a task.
+  const box = found.type === 'item' && found.checked === null && node.checked !== null && found.textStart === found.start
+  const closing = atx ? /[ \t]+#+[ \t]*$/.exec(body)?.[0] ?? '' : ''
+  const color = text ? target.color ?? node.color : null
+  const count = found.type === 'heading' ? (atx ? 1 : found.textEnd - found.textStart - 1) : Math.max(1, found.textEnd - found.textStart)
+  lines.splice(found.textStart, count,
+    prefix + (box ? `[${node.checked ? 'x' : ' '}] ` : '') + text + colorComment(color) + closing + first.slice(body.length))
+
+  const expected = shapeOf(doc.root, target)
+  const to = shapeAt(expected, targetId)
+  const siblings = shapeAt(expected, node.parent!.id).children
+  const moved = shapeAt(expected, id)
+  siblings.splice(indexOf(id), 1)
+  const split = (children: Shape[]) => {
+    const n = children.findIndex((c) => c.type === 'heading')
+    return n < 0 ? [children, []] as const : [children.slice(0, n), children.slice(n)] as const
+  }
+  const [mine, mySubs] = split(to.children)
+  const [theirs, theirSubs] = split(moved.children)
+  theirSubs.forEach((s) => shiftLevels(s, delta))
+  to.children = [...mine, ...theirs, ...mySubs, ...theirSubs]
+  to.text = text
+  to.color = color
+  if (box) to.checked = node.checked
+
+  const result = verify(doc, lines, expected)
+  const wanted = contents(source)
+  for (const gone of [node, target]) {
+    const n = wanted.indexOf(`0  ${gone.text.trim()}`)
+    if (gone.text.trim() && n >= 0) wanted.splice(n, 1)
+  }
+  if (text) wanted.push(`0  ${text}`)
+  if (JSON.stringify(wanted.sort()) !== JSON.stringify(contents(result.text).sort())) {
+    throw new EditRefused('These two nodes cannot be merged without altering other content')
+  }
+  return result
+}
+
+export function mergeIntoParent(source: string, id: string): EditResult {
+  const node = get(parse(source), id)
+  if (node.parent!.type === 'root') throw new EditRefused('There is no parent to merge into')
+  return merge(source, id, node.parent!.id)
+}
+
+export function mergeWithPrevious(source: string, id: string): EditResult {
+  const node = get(parse(source), id)
+  const previous = node.parent!.children[indexOf(id) - 1]
+  if (!previous) throw new EditRefused('There is no previous sibling')
+  return merge(source, id, previous.id)
+}
+
+/** Give a node's branch its own colour, or with null go back to the theme's. */
+export function setColor(source: string, id: string, color: string | null): EditResult {
+  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused('Unknown colour')
+  const doc = parse(source)
+  const node = get(doc, id)
+  if (!isContainer(node) || !node.text) throw new EditRefused('Colour headings and list items that have a title')
+  labelColumn(doc, node)
+  const atx = node.type === 'heading' && isAtx(doc.lines[node.textStart]!)
+  // The last line of the label: a setext heading ends with its underline.
+  const at = atx ? node.textStart : node.textEnd - (node.type === 'heading' ? 2 : 1)
+  const lines = [...doc.lines]
+  const body = chomp(lines[at]!)
+  const tail = atx ? /([ \t]+#+)?[ \t]*$/ : /[ \t]*$/
+  const end = tail.exec(body)![0]
+  const label = body.slice(0, body.length - end.length)
+    .replace(new RegExp(`${COLOR_COMMENT.source}$`), '')
+  lines[at] = label + colorComment(color) + end + lines[at]!.slice(body.length)
+  const expected = shapeOf(doc.root, node)
+  shapeAt(expected, id).color = color
+  return verify(doc, lines, expected)
+}
+
+/** Equal YAML data, whatever the key order. */
+function sameData(a: unknown, b: unknown): boolean {
+  if (a === b || Object.is(a, b)) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  if (a instanceof Date || b instanceof Date) return String(a) === String(b)
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length &&
+    keys.every((k) => k in b && sameData((a as any)[k], (b as any)[k]))
+}
+
+/** Write `markmap.theme` in the frontmatter (null removes it), touching no other line. */
+export function setTheme(source: string, theme: string | null): EditResult {
+  if (theme && !THEMES.some((t) => t.id === theme)) throw new EditRefused('Unknown theme')
+  const doc = parse(source)
+  const refused = () => new EditRefused('Set markmap.theme in the frontmatter by hand')
+  const lines = [...doc.lines]
+  const bom = lines[0]?.startsWith('\uFEFF') ? '\uFEFF' : ''
+  if (bom) lines[0] = lines[0]!.slice(1)
+  if (!doc.bodyStart) {
+    if (theme) lines.unshift(...['---', 'markmap:', `  theme: ${theme}`, '---', ''].map((l) => l + doc.eol))
+  } else {
+    const close = doc.bodyStart - 1
+    const key = lines.findIndex((l, i) => i > 0 && i < close && /^markmap[ \t]*:/.test(l))
+    if (key < 0) {
+      if (theme) lines.splice(close, 0, `markmap:${doc.eol}`, `  theme: ${theme}${doc.eol}`)
+    } else {
+      if (!/^markmap[ \t]*:[ \t]*(#.*)?$/.test(chomp(lines[key]!))) throw refused()
+      let end = key + 1
+      while (end < close && (isBlank(lines[end]) || /^([ \t]|#)/.test(lines[end]!))) end++
+      const child = lines.slice(key + 1, end).find((l) => !isBlank(l) && !/^[ \t]*#/.test(l))
+      const indent = child ? leading(child) : '  '
+      const at = lines.findIndex((l, i) => i > key && i < end && l.startsWith(`${indent}theme:`))
+      if (theme) {
+        if (at < 0) lines.splice(key + 1, 0, `${indent}theme: ${theme}${doc.eol}`)
+        else lines[at] = `${indent}theme: ${theme}${/[ \t]+#.*/.exec(chomp(lines[at]!))?.[0] ?? ''}${doc.eol}`
+      } else if (at >= 0) {
+        lines.splice(at, 1)
+        if (!lines.slice(key + 1, end - 1).some((l) => !isBlank(l))) lines.splice(key, 1)
+        // Nothing left: take the frontmatter out, with the blank line that followed it.
+        if (/^---/.test(lines[1] ?? '')) lines.splice(0, isBlank(lines[2]) ? 3 : 2)
+      }
+    }
+  }
+  if (bom && lines.length) lines[0] = bom + lines[0]
+  const text = join(doc, lines)
+  const next = parse(text)
+  const data = (frontmatter: string): any => {
+    try {
+      return parseYaml(frontmatter.replace(/^\uFEFF?---[ \t]*/, '').replace(/(---|\.\.\.)\s*$/, '')) ?? {}
+    } catch {
+      throw refused()
+    }
+  }
+  const wanted = data(doc.frontmatter)
+  if (theme) wanted.markmap = { ...wanted.markmap, theme }
+  else if (wanted.markmap) {
+    delete wanted.markmap.theme
+    if (!Object.keys(wanted.markmap).length) delete wanted.markmap
+  }
+  const got = data(next.frontmatter)
+  if (got.markmap === null) delete got.markmap
+  const body = (d: Doc) => d.lines.slice(d.bodyStart).join('').replace(/^\uFEFF/, '').trim()
+  if (!sameData(got, wanted) ||
+      body(next) !== body(doc)) {
+    throw refused()
+  }
+  return { text, id: null }
+}
+
+/** Everything written under the other blocks, unchanged by editing a note or callout. */
+const others = (source: string, skip: (node: MapNode, doc: Doc) => [number, number][]): string[] => {
+  const doc = parse(source)
+  const lines = [...doc.lines]
+  const ranges = [...doc.nodes.values()].flatMap((n) => skip(n, doc)).sort((a, b) => b[0] - a[0])
+  for (const [start, end] of ranges) lines.splice(start, end - start)
+  return contents(lines.join(''))
+}
+
+/** Where a new note or callout goes, and how far in. */
+function bodySlot(doc: Doc, node: MapNode): { at: number; pad: string } {
+  const pad = ' '.repeat(node.type === 'item' ? node.contentCol : 0)
+  const blocks = [...node.notes, ...node.callouts.map((c) => [c.start, c.end] as const)]
+  const at = blocks.length ? Math.max(...blocks.map((b) => b[1]))
+    : node.text || node.type === 'heading' ? node.textEnd : node.start + 1
+  return { at, pad }
+}
+
+/** Remove a block, and the blank line it alone had put between two list items. */
+function drop(lines: string[], start: number, end: number): void {
+  cut(lines, start, end)
+  if (isBlank(lines[start - 1]) && isListLine(lines[start]) && isListLine(lines[start - 2])) lines.splice(start - 1, 1)
+}
+
+function owner(doc: Doc, id: string): MapNode {
+  const node = get(doc, id)
+  if (!isContainer(node)) throw new EditRefused('Only headings and list items carry notes and callouts')
+  labelColumn(doc, node)
+  return node
+}
+
+/** Set the node's note: plain paragraphs under it. An empty text removes it. */
+export function setNote(source: string, id: string, text: string): EditResult {
+  const doc = parse(source)
+  const node = owner(doc, id)
+  const tidy = (value: string) => value.replace(/\r\n?/g, '\n').split(/\n[ \t]*\n/)
+    .map((p) => p.split('\n').map((l) => l.replace(/^[ \t]+/, '')).filter((l) => l !== '').join('\n'))
+    .filter(Boolean)
+  const paragraphs = tidy(text)
+  if (paragraphs.join('\n\n') === tidy(noteText(doc, node)).join('\n\n')) return { text: source, id }
+  try {
+    return writeNote(source, id, paragraphs)
+  } catch (error) {
+    if (!(error instanceof EditRefused)) throw error
+    // As typed it would become a list, heading, quote, fence or HTML block: escape it so it stays text.
+    const escaped = paragraphs.map((p) => p.split('\n')
+      .map((l) => escapeStart(l).replace(/^<(?![a-z][a-z0-9+.-]+:)(?=[!?/a-z])/i, '\\<')).join('\n'))
+    return writeNote(source, id, escaped)
+  }
+}
+
+function writeNote(source: string, id: string, paragraphs: string[]): EditResult {
+  const doc = parse(source)
+  const node = owner(doc, id)
+  const { at, pad } = bodySlot(doc, node)
+  const written = paragraphs.map((p) => p.split('\n').map((l) => pad + l + doc.eol))
+  const lines = [...doc.lines]
+  const old = node.notes
+  if (old.length === written.length) {
+    for (let n = old.length - 1; n >= 0; n--) lines.splice(old[n]![0], old[n]![1] - old[n]![0], ...written[n]!)
+  } else {
+    for (let n = old.length - 1; n > 0; n--) drop(lines, old[n]![0], old[n]![1])
+    const block = written.flatMap((p, n) => (n ? [doc.eol, ...p] : p))
+    if (old.length && block.length) lines.splice(old[0]![0], old[0]![1] - old[0]![0], ...block)
+    else if (old.length) drop(lines, old[0]![0], old[0]![1])
+    else if (block.length) paste(doc, lines, at, block, false, false)
+  }
+  const result = verify(doc, lines, shapeOf(doc.root, node))
+  const after = parse(result.text)
+  const trimmed = (value: string) => value.replace(/[ \t]+$/gm, '')
+  const skip = (n: MapNode) => (n.id === id ? n.notes : [])
+  if (trimmed(noteText(after, after.nodes.get(id)!)) !== trimmed(paragraphs.join('\n\n')) ||
+      JSON.stringify(others(source, skip)) !== JSON.stringify(others(result.text, skip))) {
+    throw new EditRefused('This note cannot be written without altering other content; edit it in the Markdown pane')
+  }
+  return result
+}
+
+/** Add (`index` null), change, or with `type` null remove one of the node's callouts. */
+export function setCallout(source: string, id: string, index: number | null, type: CalloutType | null, text = ''): EditResult {
+  const doc = parse(source)
+  const node = owner(doc, id)
+  if (type && !CALLOUT_TYPES.includes(type)) throw new EditRefused('Unknown callout type')
+  const old = index === null ? null : node.callouts[index]
+  if (index !== null && !old) throw new EditRefused('That callout no longer exists')
+  const { at, pad } = bodySlot(doc, node)
+  const indent = old ? leading(doc.lines[old.start]!) : pad
+  const body = text.replace(/\r\n?/g, '\n').replace(/\s+$/, '')
+  const block = type
+    ? [`> [!${type}]${old?.header ?? ''}`, ...(body ? body.split('\n').map((l) => (l ? `> ${l}` : '>')) : [])]
+        .map((l) => indent + l + doc.eol)
+    : []
+  const lines = [...doc.lines]
+  if (old && type) lines.splice(old.start, old.end - old.start, ...block)
+  else if (old) drop(lines, old.start, old.end)
+  else if (type) paste(doc, lines, at, block, false, false)
+  const result = verify(doc, lines, shapeOf(doc.root, node))
+  const after = parse(result.text)
+  const got = after.nodes.get(id)!.callouts
+  const position = index ?? node.callouts.length
+  const written = type ? got[position] : null
+  const at_ = (present: boolean) => (n: MapNode): [number, number][] =>
+    present && n.id === id && n.callouts[position] ? [[n.callouts[position]!.start, n.callouts[position]!.end]] : []
+  if (got.length !== node.callouts.length + (old ? (type ? 0 : -1) : type ? 1 : 0) ||
+      (type && (written?.type !== type || written.text !== body)) ||
+      JSON.stringify(others(source, at_(!!old))) !== JSON.stringify(others(result.text, at_(!!type)))) {
+    throw new EditRefused('This callout cannot be written without altering other content; edit it in the Markdown pane')
+  }
+  return result
 }
