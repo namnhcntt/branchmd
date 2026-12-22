@@ -1,0 +1,33 @@
+{
+  "name": "orca-markmap",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node scripts/build.mjs && node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.4",
+    "@lezer/highlight": "1.2.5",
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "26.6.12",
+    "@vscode/markdown-it-katex": "1.1.2",
+    "esbuild": "0.28.2",
+    "highlight.js": "11.13.0",
+    "katex": "0.19.1",
+    "markdown-it": "15.2.0",
+    "node-diff3": "4.0.0",
+    "typescript": "7.1.2",
+    "yaml": "2.9.1"
+  },
+  "overrides": {
+    "katex": "$katex"
+  }
+}

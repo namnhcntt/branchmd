@@ -1,0 +1,71 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mind map</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app" data-mode="split">
+  <div id="toolbar">
+    <button data-action="mode-split">Split</button>
+    <button data-action="mode-map">Map</button>
+    <button data-action="mode-markdown">Markdown</button>
+    <span class="gap"></span>
+    <button data-action="layout" id="layout" title="Switch between two-sided and one-sided layout">Two-sided</button>
+    <button data-action="fit" title="Fit to view (F)">Fit</button>
+    <button data-action="zoom-out" title="Zoom out (-)">−</button>
+    <button data-action="zoom-in" title="Zoom in (+)">+</button>
+    <button data-action="fold-all">Fold all</button>
+    <button data-action="expand-all">Expand</button>
+    <span class="gap"></span>
+    <button data-action="child" title="Add child (Tab)">+ Child</button>
+    <button data-action="sibling" title="Add sibling (Enter)">+ Sibling</button>
+    <button data-action="delete" title="Delete (Del)">Delete</button>
+    <button data-action="up" title="Move up (Alt+↑)">↑</button>
+    <button data-action="down" title="Move down (Alt+↓)">↓</button>
+    <button data-action="outdent" title="Outdent">⇤</button>
+    <button data-action="indent" title="Indent">⇥</button>
+    <button data-action="undo" title="Undo (Cmd/Ctrl+Z)">↶</button>
+    <button data-action="redo" title="Redo (Cmd/Ctrl+Shift+Z)">↷</button>
+    <span class="gap"></span>
+    <details>
+      <summary>Export ▾</summary>
+      <div>
+        <button data-action="export-svg">SVG</button>
+        <button data-action="export-html">HTML</button>
+        <button data-action="export-png">PNG</button>
+      </div>
+    </details>
+    <button data-action="help" title="Keyboard shortcuts">?</button>
+    <span id="readonly" hidden>Read-only</span>
+  </div>
+  <div id="panes">
+    <div id="source"></div>
+    <div id="splitter"></div>
+    <div id="stage" tabindex="0" aria-label="Mind map">
+      <input id="rename" hidden aria-label="Node text">
+      <div id="help" hidden>
+        <table>
+          <tr><td>Tab</td><td>Add child</td></tr>
+          <tr><td>Enter</td><td>Add sibling</td></tr>
+          <tr><td>F2 / double-click</td><td>Rename</td></tr>
+          <tr><td>Delete / Backspace</td><td>Delete node and subtree</td></tr>
+          <tr><td>Arrows</td><td>Select</td></tr>
+          <tr><td>Space</td><td>Fold / unfold</td></tr>
+          <tr><td>X</td><td>Toggle checkbox</td></tr>
+          <tr><td>Alt+↑ / Alt+↓</td><td>Move up / down</td></tr>
+          <tr><td>Alt+← / Alt+→</td><td>Outdent / indent</td></tr>
+          <tr><td>Drag a node</td><td>Re-parent or reorder</td></tr>
+          <tr><td>Cmd/Ctrl+Z, +Shift+Z, Ctrl+Y</td><td>Undo / redo</td></tr>
+          <tr><td>Scroll, pinch, F</td><td>Pan, zoom, fit</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div id="toast" role="status"></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
