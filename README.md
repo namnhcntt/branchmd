@@ -1,8 +1,8 @@
-# Markmap Mind Map for Orca
+# BranchMD for Orca
 
-Edit Markdown and an interactive mind map side by side, in both directions, inside [Orca](https://onorca.dev).
+BranchMD is a two-way Markdown mind-map editor inside [Orca](https://onorca.dev): edit the text or the map, side by side. Markmap-compatible.
 
-This is an unofficial community plugin. It follows the conventions of [markmap](https://markmap.js.org) and is not made or endorsed by the markmap or Orca projects.
+This is an unofficial community plugin. It follows the conventions of [markmap](https://markmap.js.org) and is not made or endorsed by the markmap or Orca projects. It was called Markmap Mind Map (`orca-markmap`) before 0.3.0; if you installed it under that name, remove it and install BranchMD.
 
 ![Two-sided layout](docs/screenshots/two-sided.png)
 
@@ -13,7 +13,7 @@ This is an unofficial community plugin. It follows the conventions of [markmap](
 ## Install
 
 ```sh
-orca plugin install namnhcntt/orca-markmap
+orca plugin install namnhcntt/orca-branchmd
 ```
 
 Files ending in `.mm.md` open in the mind map by default. Orca opens ordinary `.md` and `.markdown` files in Source; switch them with the editor's view toggle. **New mind map** in the `+` menu creates a `.mm.md` file.
@@ -27,7 +27,7 @@ Files ending in `.mm.md` open in the mind map by default. Orca opens ordinary `.
 - Right-click a node for numbering, flags, icons and merging. Markers are plain emoji in front of the title, so they stay readable in any Markdown tool.
 - Drag a node with Alt (Option) to merge it into another: titles join, and children and body text move with them.
 - Give a branch its own colour from the right-click menu. It is stored as `<!-- color:#hex -->` after the title and applies to the subtree.
-- Seven map themes (Auto follows Orca; Vibrant, Pastel, Ocean, Sunset, Minimal, Neon Dark), saved as `markmap.theme` and carried into exports.
+- Seven map themes (Auto follows Orca; Vibrant, Pastel, Ocean, Sunset, Minimal, Neon Dark), saved as `branchmd.theme` (or `markmap.theme` in files that already use `markmap:`) and carried into exports.
 - Paragraphs under a node show as a 📝 badge with a preview; click it to edit. GitHub/Obsidian callouts (`> [!NOTE]`, TIP, IMPORTANT, WARNING, CAUTION) show as cards on the map, editable in place.
 - Layout changes, folding and zooming are animated (off when the system asks for reduced motion); dragging and scrolling stay immediate.
 - Search titles, notes and callouts with Ctrl/Cmd+F; folded branches open around the match.
@@ -65,6 +65,8 @@ The map works without a mouse.
 Map edits are written back as small changes to the lines involved. Frontmatter, paragraphs, quotes, comments and untouched sections are kept as written. After each edit the document is parsed again and compared with the expected tree; an edit that Markdown cannot express (a heading inside a list item, a seventh heading level) is refused instead of guessed. Paragraphs, quotes and comments are not nodes; they travel with the heading or list item that contains them.
 
 ## Frontmatter options
+
+Options go under `branchmd:` or, for markmap files, `markmap:`. With both, `branchmd:` wins.
 
 ```yaml
 ---

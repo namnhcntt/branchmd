@@ -9,7 +9,7 @@ export interface MapOptions {
   maxWidth: number
   layout: Layout
   title: string
-  /** `markmap.theme`; empty when the file names none. */
+  /** `branchmd.theme` or `markmap.theme`; empty when the file names none. */
   theme: string
 }
 
@@ -17,7 +17,7 @@ export const DEFAULTS: MapOptions = {
   colorFreezeLevel: 2, initialExpandLevel: -1, maxWidth: 320, layout: 'two-sided', title: '', theme: ''
 }
 
-/** `markmap:` options from the YAML frontmatter; anything missing or malformed keeps its default. */
+/** `markmap:` and `branchmd:` options from the YAML frontmatter, `branchmd:` winning; anything missing or malformed keeps its default. */
 export function readOptions(frontmatter: string): MapOptions {
   const options = { ...DEFAULTS }
   let data: any
@@ -28,14 +28,20 @@ export function readOptions(frontmatter: string): MapOptions {
   }
   if (!data || typeof data !== 'object') return options
   if (typeof data.title === 'string') options.title = data.title
-  const markmap = data.markmap && typeof data.markmap === 'object' ? data.markmap : {}
+  const block = (value: unknown): any => (value && typeof value === 'object' ? value : {})
+  const own = block(data.branchmd)
+  const markmap = block(data.markmap)
+  const merged = { ...markmap, ...own }
   for (const key of ['colorFreezeLevel', 'initialExpandLevel', 'maxWidth'] as const) {
-    if (Number.isFinite(markmap[key])) options[key] = markmap[key]
+    // A malformed value under one name does not hide a good one under the other.
+    const value = [own[key], markmap[key]].find((v) => Number.isFinite(v))
+    if (value !== undefined) options[key] = value
   }
   // markmap uses 0 for "no limit".
   if (options.maxWidth <= 0) options.maxWidth = 2000
-  if (THEMES.some((t) => t.id === markmap.theme)) options.theme = markmap.theme
-  const layout = markmap.layout ?? data.layout
+  const theme = [own.theme, markmap.theme].find((v) => THEMES.some((t) => t.id === v))
+  if (theme) options.theme = theme
+  const layout = merged.layout ?? data.layout
   if (layout === 'right' || layout === 'one-sided') options.layout = 'right'
   if (layout === 'two-sided' || layout === 'balanced') options.layout = 'two-sided'
   return options

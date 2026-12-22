@@ -1,9 +1,17 @@
 {
-  "name": "orca-markmap",
-  "version": "0.2.2",
+  "name": "orca-branchmd",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/namnhcntt/orca-branchmd.git"
+  },
+  "homepage": "https://github.com/namnhcntt/orca-branchmd#readme",
+  "bugs": {
+    "url": "https://github.com/namnhcntt/orca-branchmd/issues"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json",

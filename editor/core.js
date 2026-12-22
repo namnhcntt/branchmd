@@ -27346,22 +27346,41 @@ function sameData(a, b) {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((k) => k in b && sameData(a[k], b[k]));
 }
+var yamlData = (frontmatter) => {
+  try {
+    return parse2(frontmatter.replace(/^\uFEFF?---[ \t]*/, "").replace(/(---|\.\.\.)\s*$/, "")) ?? {};
+  } catch {
+    throw new EditRefused("Fix the frontmatter first");
+  }
+};
 function setTheme(source, theme) {
   if (theme && !THEMES.some((t) => t.id === theme)) throw new EditRefused("Unknown theme");
+  const data = yamlData(parse(source).frontmatter);
+  if (theme) {
+    const block2 = "branchmd" in data || !("markmap" in data) ? "branchmd" : "markmap";
+    return writeTheme(source, block2, theme);
+  }
+  let text2 = source;
+  for (const block2 of ["branchmd", "markmap"]) {
+    if (yamlData(parse(text2).frontmatter)[block2]?.theme !== void 0) text2 = writeTheme(text2, block2, null).text;
+  }
+  return { text: text2, id: null };
+}
+function writeTheme(source, block2, theme) {
   const doc = parse(source);
-  const refused = () => new EditRefused("Set markmap.theme in the frontmatter by hand");
+  const refused = () => new EditRefused(`Set ${block2}.theme in the frontmatter by hand`);
   const lines = [...doc.lines];
   const bom = lines[0]?.startsWith("\uFEFF") ? "\uFEFF" : "";
   if (bom) lines[0] = lines[0].slice(1);
   if (!doc.bodyStart) {
-    if (theme) lines.unshift(...["---", "markmap:", `  theme: ${theme}`, "---", ""].map((l) => l + doc.eol));
+    if (theme) lines.unshift(...["---", `${block2}:`, `  theme: ${theme}`, "---", ""].map((l) => l + doc.eol));
   } else {
     const close = doc.bodyStart - 1;
-    const key = lines.findIndex((l, i) => i > 0 && i < close && /^markmap[ \t]*:/.test(l));
+    const key = lines.findIndex((l, i) => i > 0 && i < close && new RegExp(`^${block2}[ \\t]*:`).test(l));
     if (key < 0) {
-      if (theme) lines.splice(close, 0, `markmap:${doc.eol}`, `  theme: ${theme}${doc.eol}`);
+      if (theme) lines.splice(close, 0, `${block2}:${doc.eol}`, `  theme: ${theme}${doc.eol}`);
     } else {
-      if (!/^markmap[ \t]*:[ \t]*(#.*)?$/.test(chomp(lines[key]))) throw refused();
+      if (!new RegExp(`^${block2}[ \\t]*:[ \\t]*(#.*)?$`).test(chomp(lines[key]))) throw refused();
       let end = key + 1;
       while (end < close && (isBlank(lines[end]) || /^([ \t]|#)/.test(lines[end]))) end++;
       const child = lines.slice(key + 1, end).find((l) => !isBlank(l) && !/^[ \t]*#/.test(l));
@@ -27380,21 +27399,14 @@ function setTheme(source, theme) {
   if (bom && lines.length) lines[0] = bom + lines[0];
   const text2 = join(doc, lines);
   const next = parse(text2);
-  const data = (frontmatter) => {
-    try {
-      return parse2(frontmatter.replace(/^\uFEFF?---[ \t]*/, "").replace(/(---|\.\.\.)\s*$/, "")) ?? {};
-    } catch {
-      throw refused();
-    }
-  };
-  const wanted = data(doc.frontmatter);
-  if (theme) wanted.markmap = { ...wanted.markmap, theme };
-  else if (wanted.markmap) {
-    delete wanted.markmap.theme;
-    if (!Object.keys(wanted.markmap).length) delete wanted.markmap;
+  const wanted = yamlData(doc.frontmatter);
+  if (theme) wanted[block2] = { ...wanted[block2], theme };
+  else if (wanted[block2]) {
+    delete wanted[block2].theme;
+    if (!Object.keys(wanted[block2]).length) delete wanted[block2];
   }
-  const got = data(next.frontmatter);
-  if (got.markmap === null) delete got.markmap;
+  const got = yamlData(next.frontmatter);
+  if (got[block2] === null) delete got[block2];
   const body = (d) => d.lines.slice(d.bodyStart).join("").replace(/^\uFEFF/, "").trim();
   if (!sameData(got, wanted) || body(next) !== body(doc)) {
     throw refused();
@@ -27903,13 +27915,18 @@ function readOptions(frontmatter) {
   }
   if (!data || typeof data !== "object") return options;
   if (typeof data.title === "string") options.title = data.title;
-  const markmap = data.markmap && typeof data.markmap === "object" ? data.markmap : {};
+  const block2 = (value) => value && typeof value === "object" ? value : {};
+  const own = block2(data.branchmd);
+  const markmap = block2(data.markmap);
+  const merged = { ...markmap, ...own };
   for (const key of ["colorFreezeLevel", "initialExpandLevel", "maxWidth"]) {
-    if (Number.isFinite(markmap[key])) options[key] = markmap[key];
+    const value = [own[key], markmap[key]].find((v) => Number.isFinite(v));
+    if (value !== void 0) options[key] = value;
   }
   if (options.maxWidth <= 0) options.maxWidth = 2e3;
-  if (THEMES.some((t) => t.id === markmap.theme)) options.theme = markmap.theme;
-  const layout2 = markmap.layout ?? data.layout;
+  const theme = [own.theme, markmap.theme].find((v) => THEMES.some((t) => t.id === v));
+  if (theme) options.theme = theme;
+  const layout2 = merged.layout ?? data.layout;
   if (layout2 === "right" || layout2 === "one-sided") options.layout = "right";
   if (layout2 === "two-sided" || layout2 === "balanced") options.layout = "two-sided";
   return options;

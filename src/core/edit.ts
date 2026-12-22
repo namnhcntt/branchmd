@@ -764,23 +764,47 @@ function sameData(a: unknown, b: unknown): boolean {
     keys.every((k) => k in b && sameData((a as any)[k], (b as any)[k]))
 }
 
-/** Write `markmap.theme` in the frontmatter (null removes it), touching no other line. */
+const yamlData = (frontmatter: string): any => {
+  try {
+    return parseYaml(frontmatter.replace(/^\uFEFF?---[ \t]*/, '').replace(/(---|\.\.\.)\s*$/, '')) ?? {}
+  } catch {
+    throw new EditRefused('Fix the frontmatter first')
+  }
+}
+
+/**
+ * Save the theme in the frontmatter, touching no other line. It goes in the block the file
+ * already has (`branchmd:` first), else a new `branchmd:`; null removes it from both.
+ */
 export function setTheme(source: string, theme: string | null): EditResult {
   if (theme && !THEMES.some((t) => t.id === theme)) throw new EditRefused('Unknown theme')
+  const data = yamlData(parse(source).frontmatter)
+  if (theme) {
+    const block = 'branchmd' in data || !('markmap' in data) ? 'branchmd' : 'markmap'
+    return writeTheme(source, block, theme)
+  }
+  let text = source
+  for (const block of ['branchmd', 'markmap'] as const) {
+    if (yamlData(parse(text).frontmatter)[block]?.theme !== undefined) text = writeTheme(text, block, null).text
+  }
+  return { text, id: null }
+}
+
+function writeTheme(source: string, block: 'branchmd' | 'markmap', theme: string | null): EditResult {
   const doc = parse(source)
-  const refused = () => new EditRefused('Set markmap.theme in the frontmatter by hand')
+  const refused = () => new EditRefused(`Set ${block}.theme in the frontmatter by hand`)
   const lines = [...doc.lines]
   const bom = lines[0]?.startsWith('\uFEFF') ? '\uFEFF' : ''
   if (bom) lines[0] = lines[0]!.slice(1)
   if (!doc.bodyStart) {
-    if (theme) lines.unshift(...['---', 'markmap:', `  theme: ${theme}`, '---', ''].map((l) => l + doc.eol))
+    if (theme) lines.unshift(...['---', `${block}:`, `  theme: ${theme}`, '---', ''].map((l) => l + doc.eol))
   } else {
     const close = doc.bodyStart - 1
-    const key = lines.findIndex((l, i) => i > 0 && i < close && /^markmap[ \t]*:/.test(l))
+    const key = lines.findIndex((l, i) => i > 0 && i < close && new RegExp(`^${block}[ \\t]*:`).test(l))
     if (key < 0) {
-      if (theme) lines.splice(close, 0, `markmap:${doc.eol}`, `  theme: ${theme}${doc.eol}`)
+      if (theme) lines.splice(close, 0, `${block}:${doc.eol}`, `  theme: ${theme}${doc.eol}`)
     } else {
-      if (!/^markmap[ \t]*:[ \t]*(#.*)?$/.test(chomp(lines[key]!))) throw refused()
+      if (!new RegExp(`^${block}[ \\t]*:[ \\t]*(#.*)?$`).test(chomp(lines[key]!))) throw refused()
       let end = key + 1
       while (end < close && (isBlank(lines[end]) || /^([ \t]|#)/.test(lines[end]!))) end++
       const child = lines.slice(key + 1, end).find((l) => !isBlank(l) && !/^[ \t]*#/.test(l))
@@ -800,21 +824,14 @@ export function setTheme(source: string, theme: string | null): EditResult {
   if (bom && lines.length) lines[0] = bom + lines[0]
   const text = join(doc, lines)
   const next = parse(text)
-  const data = (frontmatter: string): any => {
-    try {
-      return parseYaml(frontmatter.replace(/^\uFEFF?---[ \t]*/, '').replace(/(---|\.\.\.)\s*$/, '')) ?? {}
-    } catch {
-      throw refused()
-    }
+  const wanted = yamlData(doc.frontmatter)
+  if (theme) wanted[block] = { ...wanted[block], theme }
+  else if (wanted[block]) {
+    delete wanted[block].theme
+    if (!Object.keys(wanted[block]).length) delete wanted[block]
   }
-  const wanted = data(doc.frontmatter)
-  if (theme) wanted.markmap = { ...wanted.markmap, theme }
-  else if (wanted.markmap) {
-    delete wanted.markmap.theme
-    if (!Object.keys(wanted.markmap).length) delete wanted.markmap
-  }
-  const got = data(next.frontmatter)
-  if (got.markmap === null) delete got.markmap
+  const got = yamlData(next.frontmatter)
+  if (got[block] === null) delete got[block]
   const body = (d: Doc) => d.lines.slice(d.bodyStart).join('').replace(/^\uFEFF/, '').trim()
   if (!sameData(got, wanted) ||
       body(next) !== body(doc)) {

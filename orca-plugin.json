@@ -1,11 +1,12 @@
 {
   "manifestVersion": 2,
-  "id": "markmap",
-  "name": "Markmap Mind Map",
-  "version": "0.2.2",
-  "description": "Edit Markdown and an interactive mind map side by side, two-way, with one-sided or balanced two-sided layout. Unofficial, community plugin.",
+  "id": "branchmd",
+  "name": "BranchMD",
+  "version": "0.3.0",
+  "description": "Two-way Markdown mind-map editor with balanced two-sided layout, MindManager-style keyboard navigation, drag move/merge, notes, callouts, flags/icons & themes (Markmap-compatible). Unofficial, community plugin.",
   "license": "MIT",
-  "repository": "https://github.com/namnhcntt/orca-markmap",
+  "repository": "https://github.com/namnhcntt/orca-branchmd",
+  "homepage": "https://github.com/namnhcntt/orca-branchmd",
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -15,7 +16,7 @@
     "customEditors": [
       {
         "id": "mindmap",
-        "title": "Mind map",
+        "title": "BranchMD",
         "icon": "images/icon.png",
         "extensions": [".mm.md", ".md", ".markdown"],
         "entry": "editor/index.html",
@@ -26,7 +27,7 @@
     "newFiles": [
       {
         "id": "mindmap",
-        "title": "New mind map",
+        "title": "New BranchMD mind map",
         "extension": ".mm.md",
         "template": "templates/new.mm.md",
         "icon": "images/icon.png"

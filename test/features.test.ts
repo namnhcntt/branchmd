@@ -258,7 +258,7 @@ test('branch colour round-trips and survives edits', () => {
 test('theme is written to frontmatter without touching anything else', () => {
   const plain = '# T\n\n- a\n'
   const added = setTheme(plain, 'ocean').text
-  assert.equal(added, `---\nmarkmap:\n  theme: ocean\n---\n\n${plain}`)
+  assert.equal(added, `---\nbranchmd:\n  theme: ocean\n---\n\n${plain}`)
   assert.equal(readOptions(parse(added).frontmatter).theme, 'ocean')
   assert.equal(setTheme(added, null).text, plain)
   assert.equal(setTheme(added, 'neon').text, added.replace('ocean', 'neon'))
@@ -266,9 +266,9 @@ test('theme is written to frontmatter without touching anything else', () => {
   const themed = setTheme(full, 'sunset').text
   assert.equal(themed, full.replace('markmap:\n', 'markmap:\n    theme: sunset\n'))
   assert.equal(setTheme(themed, null).text, full)
-  assert.equal(setTheme('---\ntitle: D\n---\n', 'pastel').text, '---\ntitle: D\nmarkmap:\n  theme: pastel\n---\n')
+  assert.equal(setTheme('---\ntitle: D\n---\n', 'pastel').text, '---\ntitle: D\nbranchmd:\n  theme: pastel\n---\n')
   const crlf = '\uFEFF# T\r\n'
-  assert.ok(setTheme(crlf, 'minimal').text.startsWith('\uFEFF---\r\nmarkmap:\r\n  theme: minimal\r\n'))
+  assert.ok(setTheme(crlf, 'minimal').text.startsWith('\uFEFF---\r\nbranchmd:\r\n  theme: minimal\r\n'))
   assert.throws(() => setTheme('---\nmarkmap: {maxWidth: 1}\n---\n', 'ocean'), EditRefused)
   assert.equal(readOptions('---\nmarkmap:\n  theme: nope\n---\n').theme, '')
 })
@@ -341,4 +341,18 @@ test('search finds titles, notes and callouts in document order', () => {
   assert.deepEqual(names('đường'.normalize('NFD')), ['Đường'])
   assert.deepEqual(names('  '), [])
   assert.deepEqual(names('zzz'), [])
+})
+
+test('branchmd: and markmap: frontmatter options both work, branchmd: winning', () => {
+  for (const key of ['branchmd', 'markmap']) {
+    const options = readOptions(`---\n${key}:\n  maxWidth: 200\n  layout: right\n  theme: ocean\n---\n`)
+    assert.deepEqual([options.maxWidth, options.layout, options.theme], [200, 'right', 'ocean'], key)
+  }
+  const both = '---\nmarkmap:\n  maxWidth: 100\n  colorFreezeLevel: 3\n  theme: ocean\nbranchmd:\n  maxWidth: 200\n  theme: neon\n---\n\nx\n'
+  const options = readOptions(parse(both).frontmatter)
+  assert.deepEqual([options.maxWidth, options.colorFreezeLevel, options.theme], [200, 3, 'neon'])
+  assert.equal(setTheme(both, 'pastel').text, both.replace('neon', 'pastel'))
+  assert.equal(setTheme(both, null).text, both.replace('  theme: ocean\n', '').replace('  theme: neon\n', ''))
+  const old = '---\nmarkmap:\n  maxWidth: 100\n---\n\nx\n'
+  assert.equal(setTheme(old, 'sunset').text, old.replace('markmap:\n', 'markmap:\n  theme: sunset\n'))
 })
