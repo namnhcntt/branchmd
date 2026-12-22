@@ -77,10 +77,11 @@ function verify(doc: Doc, lines: string[], expected: Shape): EditResult {
   return { text, id: findMarked(expected) }
 }
 
+const oneLine = (text: string) => text.replace(/\s*[\r\n]+\s*/g, ' ').trim()
+
 /** A label that stays a label: one line, and no leading block syntax. */
 export function cleanLabel(text: string): string {
-  const line = text.replace(/\s*[\r\n]+\s*/g, ' ').trim()
-  return line
+  return oneLine(text)
     .replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2')
     .replace(/^(?=([-+*]|#{1,6})(\s|$)|>|```|~~~|([-*_])(\s*\3){2,}\s*$|=+\s*$|\[[ xX]\](\s|$))/, '\\')
 }
@@ -88,13 +89,15 @@ export function cleanLabel(text: string): string {
 export function rename(source: string, id: string, label: string): EditResult {
   const doc = parse(source)
   const node = get(doc, id)
-  const text = cleanLabel(label)
+  let text = cleanLabel(label)
   const lines = [...doc.lines]
   const first = lines[node.textStart]!
   const ending = first.slice(chomp(first).length)
   if (node.type === 'heading') {
     const atx = /^([ \t]{0,3}#{1,6})([ \t]+|$)(.*?)([ \t]+#+)?([ \t]*)$/.exec(chomp(first).replace(/^\uFEFF/, ''))
     if (atx) {
+      // After `## ` everything is literal, so "1. Intro" needs no escaping.
+      text = oneLine(label)
       const bom = first.startsWith('\uFEFF') ? '\uFEFF' : ''
       lines[node.start] = `${bom}${atx[1]} ${text}${atx[4] ?? ''}${ending}`
     } else {
@@ -107,6 +110,11 @@ export function rename(source: string, id: string, label: string): EditResult {
     const prefix = onMarkerLine
       ? ITEM_PREFIX.exec(chomp(first))![0].replace(/([-*+.)\]])$/, '$1 ')
       : leading(first)
+    // A quote, comment or `#` after the marker is not part of the label and would be overwritten.
+    const written = onMarkerLine ? chomp(first).replace(ITEM_PREFIX, '') : chomp(first)
+    if (!node.text.startsWith(written.trim())) {
+      throw new EditRefused('Edit this item in the Markdown pane')
+    }
     const count = node.text ? node.textEnd - node.textStart : 1
     lines.splice(node.textStart, count, prefix + text + ending)
   } else {
@@ -209,9 +217,10 @@ function insert(doc: Doc, parent: MapNode, after: MapNode | null, label: string)
   if (asHeading) {
     const sibling = after ?? headings[headings.length - 1]!
     const at = after ? after.end : parent.end
-    paste(doc, lines, at, [`${'#'.repeat(sibling.level)} ${text}`], false, false)
+    const title = oneLine(label)
+    paste(doc, lines, at, [`${'#'.repeat(sibling.level)} ${title}`], false, false)
     const index = after ? indexOf(after.id) + 1 : parent.children.length
-    target.children.splice(index, 0, blank('heading', sibling.level, text))
+    target.children.splice(index, 0, blank('heading', sibling.level, title))
     return verify(doc, lines, expected)
   }
 

@@ -1,4 +1,4 @@
-import { md } from './md.ts'
+import { blockMd } from './md.ts'
 
 export type NodeType = 'root' | 'heading' | 'item' | 'code' | 'table' | 'math'
 
@@ -73,7 +73,7 @@ export function parse(source: string): Doc {
   const eol = /\r\n/.test(source) ? '\r\n' : '\n'
   const bodyStart = frontmatterEnd(lines)
   const body = lines.slice(bodyStart).join('').replace(/^\uFEFF/, '')
-  const tokens = md.parse(body, {})
+  const tokens = blockMd.parse(body, {})
 
   const root = makeNode('root', bodyStart, lines.length, null)
   const headings: MapNode[] = []

@@ -37,7 +37,7 @@ Files ending in `.mm.md` open in the mind map by default. Orca opens ordinary `.
 | Drag | Re-parent (drop on a node) or reorder (drop on its top or bottom edge) |
 | Cmd/Ctrl+Z, Shift+Z, Ctrl+Y | Undo / redo |
 
-Map edits are written back as small changes to the lines involved. Frontmatter, paragraphs, quotes, comments and untouched sections keep their bytes. After each edit the document is parsed again and compared with the expected tree; an edit that Markdown cannot express (a heading inside a list item, a seventh heading level) is refused instead of guessed. Paragraphs, quotes and comments are not shown as nodes; they travel with the heading or list item that contains them.
+Map edits are written back as small changes to the lines involved. Frontmatter, paragraphs, quotes, comments and untouched sections are kept as written. After each edit the document is parsed again and compared with the expected tree; an edit that Markdown cannot express (a heading inside a list item, a seventh heading level) is refused instead of guessed. Paragraphs, quotes and comments are not shown as nodes; they travel with the heading or list item that contains them.
 
 ## Frontmatter options
 
@@ -54,6 +54,7 @@ markmap:
 
 ## Limits
 
+- A file that mixes CRLF and LF line endings is saved with one style after the first edit.
 - Desktop app only (the editor needs an isolated frame).
 - The frame has no network, so images in nodes show as their alt text and raw HTML is not rendered.
 - Code, table and math block nodes can be moved and deleted on the map; edit their content in the Markdown pane.

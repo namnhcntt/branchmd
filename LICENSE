@@ -19,7 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-The layout options and frontmatter conventions follow markmap
-(https://markmap.js.org, MIT, Copyright (c) Gerald). Bundled third-party
-software and its licences are listed in THIRD_PARTY_NOTICES.txt.

@@ -165,3 +165,29 @@ test('every operation on every node either preserves the rest or refuses', () =>
     }
   }
 })
+
+test('headings and lists inside HTML comments are not nodes and stay intact', () => {
+  const comment = '<!--\n## Hidden\n- old\n-->'
+  const source = `## A\n\n${comment}\n\n## B\n`
+  assert.deepEqual(tree(parse(source).root), ['', ['A', 'B']])
+  for (const out of [moveStep(source, '0.0', 1), moveStep(source, '0.1', -1), remove(source, '0.1')]) {
+    assert.ok(out.text.includes(comment), out.text)
+  }
+  try {
+    const removed = remove(source, '0.0').text
+    assert.equal((removed.match(/<!--/g) ?? []).length, (removed.match(/-->/g) ?? []).length)
+  } catch (error) {
+    assert.ok(error instanceof EditRefused)
+  }
+})
+
+test('rename refuses to overwrite a quote, comment or # after the marker', () => {
+  for (const source of ['- > quote\n', '- <!-- c -->\n', '- # Title\n']) {
+    assert.throws(() => rename(source, '0.0', 'x'), EditRefused, source)
+  }
+})
+
+test('numbered headings are not escaped, numbered items are', () => {
+  assert.equal(rename('## Intro\n\n## B\n', '0.0', '1. Intro').text, '## 1. Intro\n\n## B\n')
+  assert.equal(rename('- a\n- b\n', '0.0', '1. x').text, '- 1\\. x\n- b\n')
+})

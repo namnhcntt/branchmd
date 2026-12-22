@@ -324,6 +324,8 @@ $('toolbar').addEventListener('mousedown', (event) => event.preventDefault())
 document.addEventListener('click', (event) => {
   const button = (event.target as Element).closest<HTMLElement>('[data-action]')
   if (!button) return
+  // Toolbar buttons keep focus in the rename box, so commit it before acting.
+  finishRename()
   actions[button.dataset.action!]!()
   button.closest('details')?.removeAttribute('open')
 })
