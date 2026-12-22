@@ -13,7 +13,7 @@ This is an unofficial community plugin. It follows the conventions of [markmap](
 ## Install
 
 ```sh
-orca plugin install namnhcntt/orca-branchmd
+orca plugin install namnhcntt/branchmd
 ```
 
 Files ending in `.mm.md` open in the mind map by default. Orca opens ordinary `.md` and `.markdown` files in Source; switch them with the editor's view toggle. **New mind map** in the `+` menu creates a `.mm.md` file.

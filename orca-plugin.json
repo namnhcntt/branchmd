@@ -2,11 +2,11 @@
   "manifestVersion": 2,
   "id": "branchmd",
   "name": "BranchMD",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Two-way Markdown mind-map editor with balanced two-sided layout, MindManager-style keyboard navigation, drag move/merge, notes, callouts, flags/icons & themes (Markmap-compatible). Unofficial, community plugin.",
   "license": "MIT",
-  "repository": "https://github.com/namnhcntt/orca-branchmd",
-  "homepage": "https://github.com/namnhcntt/orca-branchmd",
+  "repository": "https://github.com/namnhcntt/branchmd",
+  "homepage": "https://github.com/namnhcntt/branchmd",
   "engines": {
     "orca": ">=1.4.248"
   },

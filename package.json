@@ -1,16 +1,16 @@
 {
-  "name": "orca-branchmd",
-  "version": "0.3.0",
+  "name": "branchmd",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/namnhcntt/orca-branchmd.git"
+    "url": "git+https://github.com/namnhcntt/branchmd.git"
   },
-  "homepage": "https://github.com/namnhcntt/orca-branchmd#readme",
+  "homepage": "https://github.com/namnhcntt/branchmd#readme",
   "bugs": {
-    "url": "https://github.com/namnhcntt/orca-branchmd/issues"
+    "url": "https://github.com/namnhcntt/branchmd/issues"
   },
   "scripts": {
     "build": "node scripts/build.mjs",
