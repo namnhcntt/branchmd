@@ -28,6 +28,9 @@
     <button data-action="down" title="Move down (Alt+↓)">↓</button>
     <button data-action="outdent" title="Outdent">⇤</button>
     <button data-action="indent" title="Indent">⇥</button>
+    <button data-action="floating" title="Add a standalone node">+ Floating</button>
+    <button data-action="link" title="Add a relationship (Ctrl/Cmd+L)">Link</button>
+    <button data-action="group" title="Group picked nodes in a panel (Ctrl/Cmd+G)">Group</button>
     <button data-action="undo" title="Undo (Cmd/Ctrl+Z)">↶</button>
     <button data-action="redo" title="Redo (Cmd/Ctrl+Shift+Z)">↷</button>
     <span class="gap"></span>
@@ -51,6 +54,8 @@
     <div id="splitter"></div>
     <div id="stage" tabindex="0" aria-label="Mind map">
       <input id="rename" hidden aria-label="Node text">
+      <div id="marquee" hidden></div>
+      <div id="hint" role="status" hidden></div>
       <div id="search" role="search" hidden>
         <input type="search" placeholder="Search titles, notes, callouts" aria-label="Search the map" spellcheck="false">
         <output aria-live="polite"></output>

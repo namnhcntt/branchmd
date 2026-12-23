@@ -6601,12 +6601,12 @@ var require_katex = __commonJS({
               case "\\\\cdlongequal":
                 return parser.callFunction("\\\\cdlongequal", [], []);
               case "\\Vert": {
-                const arrow = {
+                const arrow2 = {
                   type: "textord",
                   text: "\\Vert",
                   mode: "math"
                 };
-                return parser.callFunction("\\Big", [arrow], []);
+                return parser.callFunction("\\Big", [arrow2], []);
               }
               default:
                 return {
@@ -6682,10 +6682,10 @@ var require_katex = __commonJS({
                   } else {
                     throw new src_ParseError('Expected one of "<>AV=|." after @', rowNodes[j]);
                   }
-                  const arrow = cdArrow(arrowChar, labels, parser);
+                  const arrow2 = cdArrow(arrowChar, labels, parser);
                   const wrappedArrow = {
                     type: "styling",
-                    body: [arrow],
+                    body: [arrow2],
                     mode: "math",
                     style: "display",
                     // CD is always displaystyle.
@@ -27558,9 +27558,10 @@ function splitBranches(branches) {
   }
   return best;
 }
-function layout(root, mode) {
+function layout(root, mode, space = /* @__PURE__ */ new Map()) {
   const heights = /* @__PURE__ */ new Map();
-  const stack = (nodes) => nodes.reduce((sum, c) => sum + height(c), 0) + GAP_Y * Math.max(0, nodes.length - 1);
+  const stack = (nodes) => nodes.reduce((sum, c) => sum + outer(c), 0) + GAP_Y * Math.max(0, nodes.length - 1);
+  const outer = (node) => height(node) + (space.get(node.id)?.top ?? 0) + (space.get(node.id)?.bottom ?? 0);
   const height = (node) => {
     let value = heights.get(node);
     if (value === void 0) {
@@ -27570,22 +27571,22 @@ function layout(root, mode) {
     return value;
   };
   const placed = [];
-  const centre = { node: root, parent: null, side: 0, x: -root.w / 2, y: -root.h / 2 };
-  placed.push(centre);
+  const centre2 = { node: root, parent: null, side: 0, x: -root.w / 2, y: -root.h / 2 };
+  placed.push(centre2);
   const column = (nodes, parent, side) => {
     let top = parent.y + parent.node.h / 2 - stack(nodes) / 2;
     for (const node of nodes) {
       const x = side === 1 ? parent.x + parent.node.w + GAP_X : parent.x - GAP_X - node.w;
-      const item = { node, parent, side, x, y: top + (height(node) - node.h) / 2 };
+      const item = { node, parent, side, x, y: top + (space.get(node.id)?.top ?? 0) + (height(node) - node.h) / 2 };
       placed.push(item);
       if (!node.folded && node.children.length) column(node.children, item, side);
-      top += height(node) + GAP_Y;
+      top += outer(node) + GAP_Y;
     }
   };
   if (!root.folded) {
     const k = mode === "two-sided" ? splitBranches(root.children) : root.children.length;
-    column(root.children.slice(0, k), centre, 1);
-    column(root.children.slice(k), centre, -1);
+    column(root.children.slice(0, k), centre2, 1);
+    column(root.children.slice(k), centre2, -1);
   }
   return placed;
 }
@@ -27988,7 +27989,11 @@ var SHORTCUTS = [
   ["Alt+Shift+0, Alt+Shift+1…5", "Fold to level 1, expand to level 1…5"],
   ["Ctrl/Cmd+Shift+1…5", "Toggle priority 1️⃣…5️⃣"],
   ["Ctrl/Cmd+Shift+X", "Toggle checkbox"],
-  ["Right-click", "Node menu"],
+  ["Right-click", "Menu for a node, panel, relationship or the canvas"],
+  ["Ctrl/Cmd+L, or drag the dot", "Add a relationship"],
+  ["Shift/Cmd+click, Shift+drag", "Pick several nodes"],
+  ["Ctrl/Cmd+G", "Group picked nodes in a panel"],
+  ["Double-click empty space", "Add a standalone node"],
   ["Drag / Alt+drag", "Move / merge"],
   ["Ctrl/Cmd+Z, +Shift+Z, Ctrl+Y", "Undo / redo"],
   ["Ctrl/Cmd+0, Ctrl/Cmd+= / −", "Fit, zoom"],
@@ -28013,6 +28018,8 @@ function keyAction(event, left = false) {
     if (shiftKey && letter === "m") return "menu";
     if (shiftKey && letter === "x") return "check";
     if (!shiftKey && letter === "t") return "note";
+    if (!shiftKey && letter === "l") return "link";
+    if (!shiftKey && letter === "g") return "group";
     if (!shiftKey && letter === "f") return "search";
     if (!shiftKey && key === ".") return "menu";
     if (digit === "0" && !shiftKey) return "fit";
@@ -28063,9 +28070,9 @@ function foldToLevel(root, level) {
   visit3(root, 0);
   return folds;
 }
-function dropMode(at, alt, centre) {
+function dropMode(at, alt, centre2) {
   if (alt) return "merge";
-  return centre ? "child" : at < 0.28 ? "before" : at > 0.72 ? "after" : "child";
+  return centre2 ? "child" : at < 0.28 ? "before" : at > 0.72 ? "after" : "child";
 }
 
 // src/core/search.ts
@@ -28195,7 +28202,9 @@ function readDiagram(source) {
   const nodes = new Map([...doc.nodes, ...float3.nodes]);
   const byUid = /* @__PURE__ */ new Map();
   for (const node of nodes.values()) if (node.uid && !byUid.has(node.uid)) byUid.set(node.uid, node.id);
-  return { doc, float: float3, data: parts.data, broken: !!parts.broken, nodes, byUid };
+  const at = parts.floating ? source.indexOf(parts.floating, source.indexOf(OPEN)) : -1;
+  const floatLine = at < 0 ? Infinity : splitLines(source.slice(0, at)).length;
+  return { doc, float: float3, floatLine, data: parts.data, broken: !!parts.broken, nodes, byUid };
 }
 var sideOf = (id) => isFloating(id) ? "floating" : "body";
 var local = (id) => isFloating(id) ? id.slice(FLOAT.length) : id;
@@ -28391,6 +28400,157 @@ function moveFloating(source, id, x, y) {
   if (!isFloatingRoot(id)) throw refuse("Only standalone nodes are placed freely");
   return edit(source, id, (part, own) => setMeta(part, own, { pos: coordinates(x, y) }));
 }
+
+// src/core/shapes.ts
+function panelSpace(groups, ids) {
+  const space = /* @__PURE__ */ new Map();
+  const room = (id) => space.get(id) ?? space.set(id, { top: 0, bottom: 0 }).get(id);
+  for (const group of groups) {
+    const families = /* @__PURE__ */ new Map();
+    for (const uid of [...group.members, ...group.branches]) {
+      const id = ids[uid];
+      if (!id) continue;
+      const parent = id.slice(0, id.lastIndexOf("."));
+      families.set(parent, [...families.get(parent) ?? [], id]);
+    }
+    for (const family of families.values()) {
+      family.sort((a, b) => Number(a.slice(a.lastIndexOf(".") + 1)) - Number(b.slice(b.lastIndexOf(".") + 1)));
+      room(family[0]).top += PANEL_PAD + PANEL_TITLE;
+      room(family[family.length - 1]).bottom += PANEL_PAD;
+    }
+  }
+  return space;
+}
+function layoutAll(root, floats, mode, space = /* @__PURE__ */ new Map()) {
+  const placed = layout(root, mode, space);
+  for (const { tree, x, y } of floats) {
+    const own = layout(tree, "right", space);
+    const dx = x - own[0].x;
+    const dy = y - own[0].y;
+    for (const item of own) {
+      item.x += dx;
+      item.y += dy;
+      placed.push(item);
+    }
+  }
+  return placed;
+}
+var union = (rects) => {
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+  return { x, y, w: Math.max(...rects.map((r) => r.x + r.w)) - x, h: Math.max(...rects.map((r) => r.y + r.h)) - y };
+};
+var PANEL_PAD = 10;
+var PANEL_TITLE = 20;
+function shapes(placed, ids, groups, links, at = (item) => item) {
+  const byId = new Map(placed.map((p) => [p.node.id, p]));
+  const rect = (item) => ({ ...at(item), w: item.node.w, h: item.node.h });
+  const drawn = (uid) => {
+    let id = ids[uid];
+    while (id) {
+      const item = byId.get(id);
+      if (item) return item;
+      id = id.includes(".") ? id.slice(0, id.lastIndexOf(".")) : void 0;
+    }
+    return void 0;
+  };
+  const panels = [];
+  for (const group of groups) {
+    const rects = [];
+    for (const uid of group.members) {
+      const item = drawn(uid);
+      if (item) rects.push(rect(item));
+    }
+    for (const uid of group.branches) {
+      const head = drawn(uid);
+      if (!head) continue;
+      const own = head.node.id;
+      if (own !== ids[uid]) rects.push(rect(head));
+      else rects.push(...placed.filter((p) => p.node.id === own || p.node.id.startsWith(`${own}.`)).map(rect));
+    }
+    if (!rects.length) continue;
+    const box = union(rects);
+    panels.push({
+      group,
+      rect: { x: box.x - PANEL_PAD, y: box.y - PANEL_PAD - PANEL_TITLE, w: box.w + PANEL_PAD * 2, h: box.h + PANEL_PAD * 2 + PANEL_TITLE }
+    });
+  }
+  panels.sort((a, b) => b.rect.w * b.rect.h - a.rect.w * a.rect.h);
+  const end = (value) => {
+    const panel = panels.find((p) => p.group.id === value);
+    if (panel) return { key: value, rect: panel.rect };
+    const item = drawn(value);
+    return item ? { key: item.node.id, rect: rect(item) } : null;
+  };
+  const found = links.flatMap((link2) => {
+    const from = end(link2.from);
+    const to = end(link2.to);
+    return from && to && from.key !== to.key ? [{ link: link2, from, to, pair: [from.key, to.key].sort().join(" ") }] : [];
+  });
+  const curves = found.map((item) => {
+    const same = found.filter((f) => f.pair === item.pair);
+    const offset = (same.indexOf(item) - (same.length - 1) / 2) * 34;
+    return curve(item.link, item.from.rect, item.to.rect, offset, item.from.key > item.to.key);
+  });
+  const boxes = placed.map(rect);
+  for (const curve2 of curves) {
+    if (!curve2.link.label) continue;
+    const w = curve2.link.label.length * 7 + 14;
+    const clear = [0.5, 0.38, 0.62, 0.28, 0.72, 0.18, 0.82].map((t) => bezierAt(curve2.points, t)).find(([x, y]) => !boxes.some((b) => x + w / 2 > b.x && x - w / 2 < b.x + b.w && y + 10 > b.y && y - 10 < b.y + b.h));
+    if (clear) curve2.mid = clear;
+  }
+  return { panels, curves };
+}
+var contains = (a, b) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
+var centre = (r) => [r.x + r.w / 2, r.y + r.h / 2];
+function bezierAt(points, t) {
+  const [a, b, c, d] = points;
+  const u = 1 - t;
+  return [0, 1].map((i) => u ** 3 * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t ** 3 * d[i]);
+}
+function arrow(tip, from) {
+  const length = Math.hypot(tip[0] - from[0], tip[1] - from[1]) || 1;
+  const [x, y] = [(tip[0] - from[0]) / length, (tip[1] - from[1]) / length];
+  const back = [tip[0] - x * 9, tip[1] - y * 9];
+  return `M${tip[0]},${tip[1]}L${back[0] - y * 4.5},${back[1] + x * 4.5}L${back[0] + y * 4.5},${back[1] - x * 4.5}Z`;
+}
+function curve(link2, a, b, offset, flipped) {
+  const ca = centre(a);
+  const cb = centre(b);
+  let p0, p3, n0, n3;
+  if (contains(a, b) || contains(b, a)) {
+    p0 = [a.x + a.w, ca[1]];
+    p3 = [b.x + b.w, cb[1]];
+    n0 = n3 = [1, 0];
+  } else {
+    const gapX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+    const gapY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+    if (gapX >= gapY) {
+      const s = cb[0] >= ca[0] ? 1 : -1;
+      p0 = [ca[0] + s * a.w / 2, ca[1]];
+      p3 = [cb[0] - s * b.w / 2, cb[1]];
+      n0 = [s, 0];
+      n3 = [-s, 0];
+    } else {
+      const s = cb[1] >= ca[1] ? 1 : -1;
+      p0 = [ca[0], ca[1] + s * a.h / 2];
+      p3 = [cb[0], cb[1] - s * b.h / 2];
+      n0 = [0, s];
+      n3 = [0, -s];
+    }
+  }
+  const length = Math.hypot(cb[0] - ca[0], cb[1] - ca[1]) || 1;
+  const side = flipped ? -1 : 1;
+  const bend = [-(cb[1] - ca[1]) / length * side * offset, (cb[0] - ca[0]) / length * side * offset];
+  const reach = Math.min(140, Math.max(36, Math.hypot(p3[0] - p0[0], p3[1] - p0[1]) / 2));
+  const c12 = [p0[0] + n0[0] * reach + bend[0], p0[1] + n0[1] * reach + bend[1]];
+  const c2 = [p3[0] + n3[0] * reach + bend[0], p3[1] + n3[1] * reach + bend[1]];
+  const points = [p0, c12, c2, p3];
+  const arrows = [];
+  if (link2.dir !== "none") arrows.push(arrow(p3, c2));
+  if (link2.dir === "both") arrows.push(arrow(p0, c12));
+  return { link: link2, points, arrows, mid: bezierAt(points, 0.5), d: `M${p0}C${c12} ${c2} ${p3}` };
+}
 export {
   BRANCH_COLORS,
   CALLOUT_TYPES,
@@ -28404,12 +28564,15 @@ export {
   META_ANYWHERE,
   META_AT_END,
   PALETTE,
+  PANEL_PAD,
+  PANEL_TITLE,
   PRIORITIES,
   SHORTCUTS,
   THEMES,
   addChild,
   addSibling,
   addSiblingBefore,
+  bezierAt,
   bounds,
   chomp,
   cleanLabel,
@@ -28423,6 +28586,7 @@ export {
   joinLabel,
   keyAction,
   layout,
+  layoutAll,
   leading,
   linkPath,
   merge2 as merge,
@@ -28437,6 +28601,7 @@ export {
   noteText,
   numberChildren,
   outdentNode,
+  panelSpace,
   parse,
   readOptions,
   remove,
@@ -28448,6 +28613,7 @@ export {
   setMeta,
   setNote,
   setTheme,
+  shapes,
   splitBranches,
   splitLabel,
   splitLines,
@@ -28456,6 +28622,7 @@ export {
   themeById,
   toggleCheck,
   toggleIcon,
+  union,
   unnumberChildren,
   viewRoot,
   wrapParent

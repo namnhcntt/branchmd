@@ -5,17 +5,18 @@ import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/s
 import { EditorView, highlightActiveLine, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import * as ops from '../core/edit.ts'
+import * as d from '../core/diagram.ts'
 import { dropMode, foldToLevel, keyAction, navigate, SHORTCUTS, type DropMode } from '../core/keys.ts'
 import { joinLabel, PRIORITIES, splitLabel } from '../core/markers.ts'
 import { THEMES } from '../core/themes.ts'
 import { mergeText, textChange } from '../core/merge.ts'
 import { readOptions, type Layout, type MapOptions } from '../core/options.ts'
-import { nodeAtLine, noteText, parse, viewRoot, type Doc } from '../core/parse.ts'
+import { nodeAtLine, noteText, viewRoot, type Doc } from '../core/parse.ts'
 import type { Placed, ViewNode } from '../core/layout.ts'
-import { MindMap } from './map.ts'
-import { viewTree } from './view-tree.ts'
+import { MindMap, type Chosen, type Extra, type Target } from './map.ts'
+import { viewExtra, viewTree } from './view-tree.ts'
 import { toHtml, toPng, toSvg } from './export.ts'
-import { menuSections, openMenu } from './menu.ts'
+import { canvasSections, groupSections, linkSections, menuSections, openMenu, type Section } from './menu.ts'
 import { popover } from './popover.ts'
 import { searchBar } from './search.ts'
 import { searchNodes } from '../core/search.ts'
@@ -34,8 +35,11 @@ const dropLabel = $('drop-label')
 if (!orca.document) throw new Error('this page runs as a custom editor')
 const session = await orca.document.session<string>({ merge: mergeText })
 
+let model: d.DiagramDoc
+/** The document without the diagram blocks. */
 let doc: Doc
 let root: ViewNode
+let extra: Extra
 let options: MapOptions
 let layoutChoice: Layout | null = null
 let fitted = false
@@ -77,7 +81,8 @@ const editor = new EditorView({
           if (!update.transactions.some((t) => t.annotation(outside))) session.change(text())
           schedule()
         } else if (update.selectionSet && editor.hasFocus && doc) {
-          const node = nodeAtLine(doc, editor.state.doc.lineAt(editor.state.selection.main.head).number - 1)
+          const line = editor.state.doc.lineAt(editor.state.selection.main.head).number - 1
+          const node = line >= model.floatLine ? nodeAtLine(model.float, line - model.floatLine) : nodeAtLine(doc, line)
           select(node.id, false)
           map.reveal(node.id)
         }
@@ -95,6 +100,9 @@ session.onReplace((value) => {
   if (/\r\n/.test(value)) eol = '\r\n'
   else if (/\n/.test(value)) eol = '\n'
   replaceText(value, { annotations: [outside.of(true), Transaction.addToHistory.of(false)] })
+  // Node ids are positions: a pick made before the file changed may mean other nodes now.
+  map.marked.clear()
+  stopLink()
   const wasRenaming = !!renaming
   cancelRename()
   if (wasRenaming && document.hasFocus()) stage.focus()
@@ -122,7 +130,7 @@ function chooseTheme(id: string): void {
   themeChoice = null
   const line = id === 'auto' ? null : id
   // `auto` is the default, so it needs no line in the file.
-  if (!session.readOnly) apply((s) => ops.setTheme(s, line))
+  if (!session.readOnly) apply((s) => d.edit(s, '0', (part) => ops.setTheme(part, line)))
   // Read-only, or a frontmatter this cannot edit: still show the pick.
   if (session.readOnly || options.theme !== (line ?? '')) themeChoice = id
   draw()
@@ -130,7 +138,8 @@ function chooseTheme(id: string): void {
 
 function draw(): void {
   clearTimeout(pending)
-  doc = parse(text())
+  model = d.readDiagram(text())
+  doc = model.doc
   options = readOptions(doc.frontmatter)
   const theme = currentTheme()
   stage.dataset.theme = theme
@@ -140,13 +149,15 @@ function draw(): void {
     button.setAttribute('aria-pressed', String(button.dataset.action === `theme-${theme}`))
   }
   root = viewTree(doc, options, folds, theme)
+  extra = viewExtra(model, options, folds, theme)
   if (mode() === 'markdown') return
-  map.render(root, currentLayout(), options.maxWidth)
+  if (map.chosen && !(map.chosen.kind === 'link' ? model.data.links : model.data.groups).some((x) => x.id === map.chosen!.id)) map.chosen = null
+  map.render(root, currentLayout(), options.maxWidth, extra)
   if (!fitted) fitted = map.fit(false)
   // Undo, folding or an outside write can remove the selected node: keep the keyboard somewhere.
   let id = map.selected
   while (id && !find(id)) id = id.includes('.') ? id.slice(0, id.lastIndexOf('.')) : null
-  if (id !== map.selected) map.select(id ?? viewRoot(doc).id)
+  if (id !== map.selected && !map.chosen) map.select(id ?? viewRoot(doc).id)
   search?.refresh()
   $('layout').textContent = currentLayout() === 'right' ? 'One-sided' : 'Two-sided'
 }
@@ -159,16 +170,17 @@ function notify(message: string): void {
 
 function select(id: string | null, scroll = true): void {
   map.select(id)
-  const node = id ? doc.nodes.get(id) : null
+  const node = id ? model.nodes.get(id) : null
   if (!scroll || !node || node.type === 'root') return
-  const line = editor.state.doc.line(Math.min(node.start + 1, editor.state.doc.lines))
+  const start = node.start + (d.isFloating(node.id) ? model.floatLine : 0)
+  const line = editor.state.doc.line(Math.min(start + 1, editor.state.doc.lines))
   editor.dispatch({ selection: { anchor: line.from }, effects: EditorView.scrollIntoView(line.from, { y: 'center' }) })
 }
 
 const find = (id: string): Placed | undefined => map.placed.find((p) => p.node.id === id)
 
-/** Run one map edit: write it to the Markdown, redraw, and select the result. */
-function apply(edit: (source: string) => ops.EditResult): string | null {
+/** Write one change to the Markdown and redraw. */
+function commit(edit: (source: string) => ops.EditResult): ops.EditResult | null {
   if (session.readOnly) {
     notify('This file is read-only')
     return null
@@ -181,8 +193,23 @@ function apply(edit: (source: string) => ops.EditResult): string | null {
     notify(error.message)
     return null
   }
+  map.marked.clear()
   replaceText(result.text, { annotations: [Transaction.userEvent.of('input.map')] })
   draw()
+  return result
+}
+
+/** A panel or relationship edit; what it made or changed stays selected. */
+function applyDiagram(kind: Chosen['kind'], edit: (source: string) => ops.EditResult): string | null {
+  const result = commit(edit)
+  if (result) map.choose(result.id ? { kind, id: result.id } : null)
+  return result?.id ?? null
+}
+
+/** Run one node edit and select the result. */
+function apply(edit: (source: string) => ops.EditResult): string | null {
+  const result = commit(edit)
+  if (!result) return null
   if (result.id) {
     unfold(result.id)
     select(result.id)
@@ -213,11 +240,44 @@ map.onFold = (node) => {
 // ---- Rename -----------------------------------------------------------------
 
 /** `from`: for a node just added, what was selected before, to go back to on Escape. */
-let renaming: { id: string; from: string | null; initial: string } | null = null
+let renaming: { id: string; from: string | null; initial: string; kind?: Chosen['kind'] } | null = null
+
+/** Point the rename box at a spot given in map coordinates. */
+function placeInput(x: number, y: number, width: number): void {
+  const { x: dx, y: dy, k } = map.view
+  input.style.left = `${Math.max(4, Math.min(stage.clientWidth - width - 4, x * k + dx))}px`
+  input.style.top = `${y * k + dy}px`
+  input.style.width = `${width}px`
+  input.hidden = false
+}
+
+/** Edit a panel's title or a relationship's label. */
+function renameChosen(): void {
+  const chosen = map.chosen
+  if (!chosen || session.readOnly) return
+  let initial: string
+  if (chosen.kind === 'group') {
+    const rect = map.rectOf({ group: chosen.id })
+    const group = model.data.groups.find((g) => g.id === chosen.id)
+    if (!rect || !group) return
+    initial = group.title
+    placeInput(rect.x + 2, rect.y, 200)
+  } else {
+    const mid = map.midOf(chosen.id)
+    const link = model.data.links.find((l) => l.id === chosen.id)
+    if (!mid || !link) return
+    initial = link.label
+    placeInput(mid[0] - 90 / map.view.k, mid[1] - 14 / map.view.k, 180)
+  }
+  renaming = { id: chosen.id, from: null, initial, kind: chosen.kind }
+  input.value = initial
+  input.focus()
+  input.select()
+}
 
 function startRename(id: string, from: string | null = null): boolean {
   const item = find(id)
-  const node = doc.nodes.get(id)
+  const node = model.nodes.get(id)
   if (!item || !node || session.readOnly) return false
   if (node.type !== 'heading' && node.type !== 'item') {
     notify('Edit this block in the Markdown pane')
@@ -245,8 +305,12 @@ function finishRename(): string | null {
   if (!active) return null
   renaming = null
   input.hidden = true
-  if (input.value === active.initial) return active.id
-  return apply((s) => ops.rename(s, active.id, input.value)) ?? active.id
+  if (input.value === active.initial) return active.kind ? null : active.id
+  const value = input.value.trim()
+  if (active.kind === 'link') applyDiagram('link', (s) => d.updateLink(s, active.id, { label: value }))
+  else if (active.kind === 'group') applyDiagram('group', (s) => d.updateGroup(s, active.id, { title: value }))
+  else return apply((s) => d.edit(s, active.id, (part, id) => ops.rename(part, id, input.value))) ?? active.id
+  return null
 }
 
 function cancelRename(): void {
@@ -285,11 +349,11 @@ const notePopover = popover($('popover'), () => stage.focus())
 
 /** Open the editor for a node's note, or for its callout number `index`. */
 function editBlock(id: string | null, kind: 'note' | 'callout', index = 0): void {
-  const node = id ? doc.nodes.get(id) : null
+  const node = id ? model.nodes.get(id) : null
   if (!id || !node || session.readOnly || (node.type !== 'heading' && node.type !== 'item')) return
   // The node may have moved while the editor was open, if the Markdown pane was edited.
   const save = (edit: (s: string) => ops.EditResult): boolean => {
-    if (doc.nodes.get(id)?.text !== node.text) {
+    if (model.nodes.get(id)?.text !== node.text) {
       notify('The node changed; open the editor again')
       return false
     }
@@ -298,9 +362,9 @@ function editBlock(id: string | null, kind: 'note' | 'callout', index = 0): void
   if (kind === 'note') {
     notePopover.open({
       title: 'Note',
-      text: noteText(doc, node),
-      onRemove: node.notes.length ? () => save((s) => ops.setNote(s, id, '')) : null,
-      onSave: (value) => save((s) => ops.setNote(s, id, value))
+      text: noteText(d.isFloating(id) ? model.float : doc, node),
+      onRemove: node.notes.length ? () => save((s) => d.edit(s, id, (p, i) => ops.setNote(p, i, ''))) : null,
+      onSave: (value) => save((s) => d.edit(s, id, (p, i) => ops.setNote(p, i, value)))
     })
   } else {
     const callout = node.callouts[index]
@@ -309,8 +373,8 @@ function editBlock(id: string | null, kind: 'note' | 'callout', index = 0): void
       title: 'Callout',
       text: callout?.text ?? '',
       type: callout?.type ?? 'NOTE',
-      onRemove: callout ? () => save((s) => ops.setCallout(s, id, at, null)) : null,
-      onSave: (value, type) => save((s) => ops.setCallout(s, id, at, type, value))
+      onRemove: callout ? () => save((s) => d.edit(s, id, (p, i) => ops.setCallout(p, i, at, null))) : null,
+      onSave: (value, type) => save((s) => d.edit(s, id, (p, i) => ops.setCallout(p, i, at, type, value)))
     })
   }
 }
@@ -318,7 +382,7 @@ function editBlock(id: string | null, kind: 'note' | 'callout', index = 0): void
 // ---- Search -------------------------------------------------------------------
 
 search = searchBar($('search'), {
-  find: (query) => searchNodes(doc, query),
+  find: (query) => [...searchNodes(doc, query), ...searchNodes(model.float, query)],
   show(ids, active, reveal) {
     map.highlight(ids, active)
     if (!reveal || !active) return
@@ -343,32 +407,115 @@ window.addEventListener('keydown', (event) => {
 function add(kind: 'child' | 'sibling' | 'sibling-above', id = map.selected): void {
   if (!id) id = viewRoot(doc).id
   const target = id === viewRoot(doc).id ? 'child' : kind
+  // Beside a standalone node there is only empty canvas: its sibling is another one.
+  if (target !== 'child' && d.isFloatingRoot(id)) {
+    const rect = map.rectOf({ node: id })!
+    return addFloating(rect.x, target === 'sibling' ? rect.y + rect.h + 24 : rect.y - rect.h - 24)
+  }
   const make = { child: ops.addChild, sibling: ops.addSibling, 'sibling-above': ops.addSiblingBefore }[target]
-  const next = apply((s) => make(s, id!))
+  const next = apply((s) => d.edit(s, id!, make))
   if (next) startRename(next, id)
+}
+
+function addFloating(x: number, y: number): void {
+  const before = map.selected
+  const next = apply((s) => d.addFloating(s, x, y))
+  if (next) startRename(next, before)
 }
 
 const withSelection = (edit: (s: string, id: string) => ops.EditResult) => () => {
   const id = map.selected
-  if (id) apply((s) => edit(s, id))
+  if (id) apply((s) => d.edit(s, id, edit))
+}
+
+/** Moves that would take a standalone node out of being one. */
+const unlessFloating = (act: (id: string) => ops.EditResult | null | void, childToo = false) => () => {
+  const id = map.selected
+  if (!id) return
+  if (d.isFloatingRoot(id) || (childToo && d.isFloatingRoot(model.nodes.get(id)?.parent?.id ?? ''))) {
+    notify('A standalone node is placed by dragging it')
+  } else act(id)
+}
+const structure = (edit: (s: string, id: string) => ops.EditResult, childToo = false) =>
+  unlessFloating((id) => void apply((s) => d.edit(s, id, edit)), childToo)
+
+// ---- Relationships and panels ---------------------------------------------------
+
+/** Link mode: what the next relationship starts from, once picked. */
+let linking: { from: Target | null } | null = null
+const hint = $('hint')
+
+const chosenTarget = (): Target | null =>
+  map.chosen?.kind === 'group' ? { group: map.chosen.id } : map.selected ? { node: map.selected } : null
+
+function startLink(from: Target | null = chosenTarget()): void {
+  if (session.readOnly) return notify('This file is read-only')
+  linking = { from }
+  hint.textContent = from ? 'Click the node or panel to connect to · Esc cancels' : 'Click where the relationship starts · Esc cancels'
+  hint.hidden = false
+}
+
+function stopLink(): void {
+  linking = null
+  hint.hidden = true
+  map.preview(null)
+}
+
+function connect(from: Target, to: Target): void {
+  applyDiagram('link', (s) => d.addLink(s, from, to))
+}
+
+const sameTarget = (a: Target | null, b: Target | null) => JSON.stringify(a) === JSON.stringify(b)
+
+/** The nodes a panel command acts on. */
+const picked = (): string[] =>
+  map.marked.size ? [...map.marked] : map.selected ? [map.selected] : []
+
+function group(branch = false): void {
+  const ids = branch && map.selected ? [map.selected] : picked()
+  applyDiagram('group', (s) => d.addGroup(s, ids, branch))
+}
+
+function deleteChosen(): void {
+  const chosen = map.chosen
+  if (!chosen) return
+  applyDiagram(chosen.kind, (s) => (chosen.kind === 'group' ? d.ungroup(s, chosen.id) : d.removeLink(s, chosen.id)))
 }
 
 const actions: Record<string, () => void> = {
   child: () => add('child'),
   sibling: () => add('sibling'),
   'sibling-above': () => add('sibling-above'),
-  parent: () => {
-    const id = map.selected
-    const next = id && apply((s) => ops.wrapParent(s, id))
-    if (id && next) startRename(next, id)
-  },
-  delete: withSelection(ops.remove),
-  up: withSelection((s, id) => ops.moveStep(s, id, -1)),
-  down: withSelection((s, id) => ops.moveStep(s, id, 1)),
-  indent: withSelection(ops.indentNode),
-  outdent: withSelection(ops.outdentNode),
+  parent: unlessFloating((id) => {
+    const next = apply((s) => d.edit(s, id, ops.wrapParent))
+    if (next) startRename(next, id)
+  }),
+  delete: () => (map.chosen ? deleteChosen() : withSelection(ops.remove)()),
+  up: structure((s, id) => ops.moveStep(s, id, -1)),
+  down: structure((s, id) => ops.moveStep(s, id, 1)),
+  indent: structure(ops.indentNode),
+  outdent: structure(ops.outdentNode, true),
   check: withSelection(ops.toggleCheck),
-  rename: () => map.selected && startRename(map.selected),
+  rename: () => (map.chosen ? renameChosen() : map.selected && startRename(map.selected)),
+  'rename-item': () => renameChosen(),
+  'delete-item': () => deleteChosen(),
+  link: () => (linking ? stopLink() : startLink()),
+  group: () => group(),
+  'group-branch': () => group(true),
+  'group-add': () => {
+    const id = map.chosen?.id
+    const ids = [...map.marked]
+    if (id) applyDiagram('group', (s) => d.addToGroup(s, id, ids.length ? ids : map.selected ? [map.selected] : []))
+  },
+  'group-remove': () => {
+    const id = map.chosen?.id
+    const ids = [...map.marked]
+    if (id) applyDiagram('group', (s) => d.removeFromGroup(s, id, ids))
+  },
+  floating: () => {
+    const extent = map.extent()
+    addFloating(extent.x + extent.width / 2 - 40, extent.y + extent.height + 16)
+  },
   note: () => editBlock(map.selected, 'note'),
   search: () => {
     if (mode() === 'markdown') return
@@ -377,6 +524,7 @@ const actions: Record<string, () => void> = {
   },
   menu: () => map.selected && showMenu(map.selected),
   edit: () => {
+    if (map.chosen) return renameChosen()
     if (map.selected && startRename(map.selected)) input.setSelectionRange(input.value.length, input.value.length)
   },
   callout: () => editBlock(map.selected, 'callout'),
@@ -392,6 +540,7 @@ const actions: Record<string, () => void> = {
       node.children.forEach((c) => visit(c, depth + 1))
     }
     visit(root, 0)
+    for (const float of extra.floats) visit(float.tree, 0)
     draw()
     map.fit()
   },
@@ -401,6 +550,7 @@ const actions: Record<string, () => void> = {
       node.children.forEach(visit)
     }
     visit(root)
+    for (const float of extra.floats) visit(float.tree)
     draw()
     map.fit()
   },
@@ -417,7 +567,7 @@ const actions: Record<string, () => void> = {
   'mode-map': () => setMode('map'),
   'mode-markdown': () => setMode('markdown'),
   'export-svg': () => save('svg', 'image/svg+xml', async () => toSvg(map).svg),
-  'export-html': () => save('html', 'text/html', async () => toHtml(map, root, currentLayout(), options.maxWidth, title())),
+  'export-html': () => save('html', 'text/html', async () => toHtml(map, root, currentLayout(), options.maxWidth, title(), extra)),
   'export-png': () => save('png', 'image/png', () => toPng(map))
 }
 
@@ -480,11 +630,27 @@ stage.addEventListener('keydown', (event) => {
   if (!action) return
   if (action === 'escape') {
     help.hidden = true
+    stopLink()
+    map.mark([])
+    if (map.chosen) map.choose(null)
     return
+  }
+  // With a panel or relationship selected, node editing keys must not reach a node.
+  if (map.chosen) {
+    if (action.startsWith('nav-')) {
+      event.preventDefault()
+      map.choose(null)
+      return select(viewRoot(doc).id)
+    }
+    if (['type', 'child', 'sibling', 'sibling-above', 'parent', 'up', 'down', 'indent', 'outdent', 'check', 'note', 'callout', 'fold', 'menu'].includes(action) || action.startsWith('priority-')) {
+      event.preventDefault()
+      if (action === 'sibling') renameChosen()
+      return
+    }
   }
   if (action === 'type') {
     // Not prevented: the browser puts this key press into the box that now has focus.
-    const node = map.selected ? doc.nodes.get(map.selected) : null
+    const node = map.selected ? model.nodes.get(map.selected) : null
     if (node && startRename(node.id)) {
       // The new title keeps the node's flag, icons and number; the key lands after them.
       const prefix = joinLabel({ ...splitLabel(node.text, node.type === 'heading'), rest: '' })
@@ -516,8 +682,9 @@ function closeMenu(focus = true): void {
 
 /** Open the node's menu at the pointer, or beside the node when asked from the keyboard. */
 function showMenu(id: string, at?: { x: number; y: number }): void {
-  const node = doc.nodes.get(id)
+  const node = model.nodes.get(id)
   if (!node) return closeMenu()
+  if (!map.marked.has(id)) map.mark([])
   select(id)
   menuFor = id
   map.reveal(id)
@@ -528,35 +695,77 @@ function showMenu(id: string, at?: { x: number; y: number }): void {
   openMenu(menu, menuSections(node, !!item?.node.folded, session.readOnly), point.x, point.y)
 }
 
+/** The menu of a panel, a relationship, or the empty canvas. */
+let canvasAt = { x: 0, y: 0 }
+function showOtherMenu(target: Element, at: { x: number; y: number }): void {
+  const chosen = chosenFrom(target)
+  let sections: Section[]
+  if (chosen) {
+    map.selected = null
+    const marked = [...map.marked]
+    map.choose(chosen)
+    map.mark(marked)
+    const found = model.data.groups.find((g) => g.id === chosen.id)
+    sections = chosen.kind === 'group'
+      ? groupSections(found!, marked.length, session.readOnly)
+      : linkSections(model.data.links.find((l) => l.id === chosen.id)!, session.readOnly)
+  } else {
+    canvasAt = toMap(at.x, at.y)
+    sections = canvasSections(session.readOnly)
+  }
+  menuFor = ''
+  openMenu(menu, sections, at.x, at.y)
+}
+
 map.svg.addEventListener('contextmenu', (event) => {
   event.preventDefault()
   finishRename()
   const id = nodeFrom(event.target as Element)
   if (id) showMenu(id, { x: event.clientX, y: event.clientY })
-  else closeMenu()
+  else showOtherMenu(event.target as Element, { x: event.clientX, y: event.clientY })
 })
 
 const commands: Record<string, (s: string, id: string, value: string) => ops.EditResult> = {
-  'merge-parent': ops.mergeIntoParent,
-  'merge-previous': ops.mergeWithPrevious,
-  number: ops.numberChildren,
-  unnumber: ops.unnumberChildren,
-  flag: (s, id, value) => ops.setFlag(s, id, value || null),
-  icon: ops.toggleIcon,
-  color: (s, id, value) => ops.setColor(s, id, value || null),
-  'clear-icons': ops.clearIcons
+  'merge-parent': (s, id) => d.mergeIntoParent(s, id),
+  'merge-previous': (s, id) => d.mergeWithPrevious(s, id),
+  number: (s, id) => d.edit(s, id, ops.numberChildren),
+  unnumber: (s, id) => d.edit(s, id, ops.unnumberChildren),
+  flag: (s, id, value) => d.edit(s, id, (p, i) => ops.setFlag(p, i, value || null)),
+  icon: (s, id, value) => d.edit(s, id, (p, i) => ops.toggleIcon(p, i, value)),
+  color: (s, id, value) => d.edit(s, id, (p, i) => ops.setColor(p, i, value || null)),
+  'clear-icons': (s, id) => d.edit(s, id, ops.clearIcons)
+}
+
+/** Menu commands on the selected panel or relationship. */
+function chosenCommand(name: string, value: string): boolean {
+  const chosen = map.chosen
+  if (!chosen || !['tint', 'dir', 'style'].includes(name)) return false
+  applyDiagram(chosen.kind, (s) => {
+    if (chosen.kind === 'group') return d.updateGroup(s, chosen.id, { color: value })
+    const patch = name === 'tint' ? { color: value } : name === 'dir' ? { dir: value as d.Direction } : { dashed: value === 'dashed' }
+    return d.updateLink(s, chosen.id, patch)
+  })
+  return true
 }
 
 menu.addEventListener('click', (event) => {
   const button = (event.target as Element).closest<HTMLButtonElement>('[data-command]')
   const id = menuFor
-  if (!button || !id) return
-  const [name, value = ''] = button.dataset.command!.split(':')
+  if (!button || id === null) return
+  const colon = button.dataset.command!.indexOf(':')
+  const name = colon < 0 ? button.dataset.command! : button.dataset.command!.slice(0, colon)
+  const value = colon < 0 ? '' : button.dataset.command!.slice(colon + 1)
   closeMenu()
-  select(id)
-  const command = commands[name!]
+  if (name === 'floating-here') return addFloating(canvasAt.x, canvasAt.y)
+  if (chosenCommand(name, value)) return
+  if (id) {
+    const marked = [...map.marked]
+    select(id)
+    map.mark(marked)
+  }
+  const command = commands[name]
   if (command) apply((s) => command(s, id, value))
-  else actions[name!]!()
+  else actions[name]!()
 })
 menu.addEventListener('keydown', (event) => {
   event.stopPropagation()
@@ -583,26 +792,115 @@ window.addEventListener('focus', () => {
 window.addEventListener('resize', () => closeMenu())
 map.svg.addEventListener('wheel', () => closeMenu(), { passive: true })
 
-// ---- Pointer: select, pan, drag to move or merge --------------------------------
+// ---- Pointer: select, pan, drag to move, merge, place or connect ------------------
 
-interface Drag { id: string | null; x: number; y: number; moved: boolean }
+interface Drag {
+  kind: 'node' | 'pan' | 'marquee' | 'connect'
+  id: string | null
+  x: number
+  y: number
+  moved: boolean
+  /** Connect: where the relationship starts. */
+  from?: Target
+  /** A standalone node being placed: its corner when picked up. */
+  home?: { x: number; y: number }
+}
 let drag: Drag | null = null
 let drop: { id: string; position: DropMode } | null = null
 let pointer = { x: 0, y: 0 }
+/** What the last press was on: pointer capture retargets the double-click. */
+let pressed: { node: string | null; chosen: Chosen | null } = { node: null, chosen: null }
+const marquee = $('marquee')
+const mac = /Mac/.test(navigator.platform)
 
 const nodeFrom = (target: Element | null) => target?.closest('.node')?.getAttribute('data-id') ?? null
+
+function chosenFrom(target: Element | null): Chosen | null {
+  const link = target?.closest('[data-link]')?.getAttribute('data-link')
+  if (link) return { kind: 'link', id: link }
+  const panel = target?.closest('[data-group]')?.getAttribute('data-group')
+  return panel ? { kind: 'group', id: panel } : null
+}
+
+function targetFrom(element: Element | null): Target | null {
+  const node = nodeFrom(element)
+  if (node) return { node }
+  const panel = element?.closest('[data-group]')?.getAttribute('data-group')
+  return panel ? { group: panel } : null
+}
+
+function toMap(clientX: number, clientY: number): { x: number; y: number } {
+  const box = map.svg.getBoundingClientRect()
+  const { x, y, k } = map.view
+  return { x: (clientX - box.left - x) / k, y: (clientY - box.top - y) / k }
+}
+
+/** Show the curve being made, snapped onto what is under the pointer. */
+function aimLink(from: Target, x: number, y: number): Target | null {
+  const under = targetFrom(document.elementFromPoint(x, y))
+  const to = under && !sameTarget(under, from) ? under : null
+  const at = toMap(x, y)
+  map.preview(from, to ?? [at.x, at.y])
+  return to
+}
 
 map.svg.addEventListener('pointerdown', (event) => {
   const target = event.target as Element
   // Ctrl+click opens the menu on macOS and must not start a drag.
-  if (event.button !== 0 || event.ctrlKey || target.closest('.fold, .check, a, .callout, .note-badge')) return
+  if (event.button !== 0 || (mac && event.ctrlKey) || target.closest('.fold, .check, a, .callout, .note-badge')) return
   event.preventDefault()
   finishRename()
   stage.focus()
   const id = nodeFrom(target)
-  if (id) select(id)
-  drag = { id, x: event.clientX, y: event.clientY, moved: false }
+  const chosen = chosenFrom(target)
+  pressed = { node: id, chosen }
+  const start = { x: event.clientX, y: event.clientY, moved: false }
   map.svg.setPointerCapture(event.pointerId)
+
+  if (target.closest('.handle')) {
+    const from = map.handleTarget
+    if (from) drag = { ...start, kind: 'connect', id: null, from }
+    return
+  }
+  if (linking) {
+    const at = targetFrom(target)
+    if (!at) stopLink()
+    else if (!linking.from) startLink(at)
+    else if (!sameTarget(linking.from, at)) {
+      const from = linking.from
+      stopLink()
+      connect(from, at)
+    }
+    return
+  }
+  if (id && (event.shiftKey || event.metaKey || event.ctrlKey)) {
+    const marked = new Set(map.marked.size ? map.marked : map.selected ? [map.selected] : [])
+    if (marked.has(id)) marked.delete(id)
+    else marked.add(id)
+    if (map.chosen) map.choose(null)
+    select(id)
+    map.mark(marked)
+    return
+  }
+  if (id) {
+    if (!map.marked.has(id)) map.mark([])
+    select(id)
+    const rect = d.isFloatingRoot(id) ? map.rectOf({ node: id }) : null
+    drag = { ...start, kind: 'node', id, home: rect ? { x: rect.x, y: rect.y } : undefined }
+    return
+  }
+  if (chosen) {
+    // The picked nodes stay picked, so they can be added to or removed from the panel.
+    const marked = [...map.marked]
+    map.selected = null
+    map.select(null)
+    map.choose(chosen)
+    map.mark(marked)
+  } else if (!event.shiftKey) {
+    map.mark([])
+    if (map.chosen) map.choose(null)
+  }
+  drag = { ...start, kind: event.shiftKey ? 'marquee' : 'pan', id: null }
 })
 
 const DROP_LABELS: Record<DropMode, string> = {
@@ -619,12 +917,14 @@ function clearDrop(): void {
 /** Show what dropping here would do. Also run when Alt changes without the pointer moving. */
 function aim(alt: boolean): void {
   clearDrop()
-  if (!drag?.moved || !drag.id || session.readOnly) return
+  if (!drag?.moved || drag.kind !== 'node' || drag.home || !drag.id || session.readOnly) return
   const over = document.elementFromPoint(pointer.x, pointer.y)?.closest('.node')
   const id = over?.getAttribute('data-id')
   if (!over || !id || id === drag.id || id.startsWith(`${drag.id}.`)) return
+  if (d.isFloating(id) !== d.isFloating(drag.id)) return
   const box = over.querySelector('.hit')!.getBoundingClientRect()
-  const position = dropMode((pointer.y - box.top) / box.height, alt, id === viewRoot(doc).id)
+  const centre = id === viewRoot(doc).id || d.isFloatingRoot(id)
+  const position = dropMode((pointer.y - box.top) / box.height, alt, centre)
   drop = { id, position }
   over.classList.add(`drop-${position}`)
   dropLabel.textContent = position === 'merge' ? DROP_LABELS.merge : `${DROP_LABELS[position]} · hold Alt to merge`
@@ -633,21 +933,59 @@ function aim(alt: boolean): void {
   dropLabel.style.top = `${Math.min(pointer.y + 16, window.innerHeight - dropLabel.offsetHeight - 4)}px`
 }
 
+/** Redraw with one standalone tree somewhere else, without writing it yet. */
+function preplace(id: string, x: number, y: number): void {
+  const index = Number(id.slice(id.lastIndexOf('.') + 1))
+  const floats = extra.floats.map((f, n) => (n === index ? { ...f, x, y } : f))
+  map.render(root, currentLayout(), options.maxWidth, { ...extra, floats }, true)
+}
+
+function drawMarquee(from: Drag, x: number, y: number): void {
+  const box = stage.getBoundingClientRect()
+  Object.assign(marquee.style, {
+    left: `${Math.min(from.x, x) - box.left}px`,
+    top: `${Math.min(from.y, y) - box.top}px`,
+    width: `${Math.abs(x - from.x)}px`,
+    height: `${Math.abs(y - from.y)}px`
+  })
+  marquee.hidden = false
+}
+
 map.svg.addEventListener('pointermove', (event) => {
-  if (!drag) return
+  if (!drag) {
+    if (linking?.from) aimLink(linking.from, event.clientX, event.clientY)
+    // The connector follows the hovered node or panel, else the selection.
+    const under = event.target as Element
+    if (!under.closest('.handle') && !session.readOnly) {
+      const found = targetFrom(under)
+      map.showHandle(found && linkable(found) ? found : linkable(chosenTarget()) ? chosenTarget() : null)
+    }
+    return
+  }
   const dx = event.clientX - drag.x
   const dy = event.clientY - drag.y
   if (!drag.moved && Math.hypot(dx, dy) < 5) return
   drag.moved = true
-  if (!drag.id) {
+  if (drag.kind === 'pan') {
     map.pan(dx, dy)
     drag.x = event.clientX
     drag.y = event.clientY
-    return
+  } else if (drag.kind === 'marquee') drawMarquee(drag, event.clientX, event.clientY)
+  else if (drag.kind === 'connect') aimLink(drag.from!, event.clientX, event.clientY)
+  else if (drag.home && !session.readOnly) preplace(drag.id!, drag.home.x + dx / map.view.k, drag.home.y + dy / map.view.k)
+  else {
+    pointer = { x: event.clientX, y: event.clientY }
+    aim(event.altKey)
   }
-  pointer = { x: event.clientX, y: event.clientY }
-  aim(event.altKey)
 })
+
+/** Only headings and list items (and panels) can carry a relationship. */
+function linkable(target: Target | null): boolean {
+  if (!target) return false
+  if ('group' in target) return true
+  const type = model.nodes.get(target.node)?.type
+  return type === 'heading' || type === 'item'
+}
 
 const altChanged = (event: KeyboardEvent) => {
   if (event.key !== 'Alt' || !drag?.moved) return
@@ -658,26 +996,61 @@ window.addEventListener('keydown', altChanged)
 window.addEventListener('keyup', altChanged)
 
 map.svg.addEventListener('pointerup', (event) => {
-  if (drag?.moved && drag.id) {
+  const from = drag
+  if (from?.moved && from.kind === 'node') {
     pointer = { x: event.clientX, y: event.clientY }
     aim(event.altKey)
   }
-  const from = drag
   const to = drop
   drag = null
   clearDrop()
-  if (!from?.moved || !from.id || !to) return
+  marquee.hidden = true
+  if (!from) return
+  if (from.kind === 'connect') {
+    const target = from.moved ? aimLink(from.from!, event.clientX, event.clientY) : null
+    map.preview(null)
+    if (target) connect(from.from!, target)
+    else if (!from.moved) startLink(from.from!)
+    return
+  }
+  if (!from.moved) return
+  if (from.kind === 'marquee') {
+    const a = toMap(from.x, from.y)
+    const b = toMap(event.clientX, event.clientY)
+    const inside = map.placed.filter((p) => p.x < Math.max(a.x, b.x) && p.x + p.node.w > Math.min(a.x, b.x) &&
+      p.y < Math.max(a.y, b.y) && p.y + p.node.h > Math.min(a.y, b.y) && linkable({ node: p.node.id }))
+    map.mark([...map.marked, ...inside.map((p) => p.node.id)])
+    return
+  }
+  if (from.kind !== 'node' || !from.id) return
+  if (from.home) {
+    const x = from.home.x + (event.clientX - from.x) / map.view.k
+    const y = from.home.y + (event.clientY - from.y) / map.view.k
+    if (apply((s) => d.moveFloating(s, from.id!, x, y)) === null) draw()
+    return
+  }
+  if (!to) return
   const { id, position } = to
-  apply((s) => (position === 'merge' ? ops.merge(s, from.id!, id) : ops.move(s, from.id!, id, position)))
+  apply((s) => (position === 'merge' ? d.merge(s, from.id!, id) : d.editPair(s, from.id!, id, (p, a, b) => ops.move(p, a, b, position))))
 })
 map.svg.addEventListener('pointercancel', () => {
   drag = null
   clearDrop()
+  marquee.hidden = true
+  map.preview(null)
+  draw()
 })
 
-map.svg.addEventListener('dblclick', () => {
-  // Pointer capture retargets the event, so use the selection the first click made.
-  if (map.selected && $('popover').hidden) startRename(map.selected)
+map.svg.addEventListener('dblclick', (event) => {
+  if (!$('popover').hidden || linking || event.shiftKey || event.metaKey || event.ctrlKey) return
+  // Pointer capture retargets the event, so go by what the press was on.
+  if (pressed.node) {
+    if (map.selected) startRename(map.selected)
+  } else if (pressed.chosen) renameChosen()
+  else {
+    const at = toMap(event.clientX, event.clientY)
+    addFloating(at.x - 40, at.y - 12)
+  }
 })
 
 stage.addEventListener('click', (event) => {
@@ -693,7 +1066,7 @@ stage.addEventListener('click', (event) => {
   const id = nodeFrom(target)
   if (!id) return
   const card = target.closest<HTMLElement>('.callout')
-  if (target.closest('.check')) apply((s) => ops.toggleCheck(s, id))
+  if (target.closest('.check')) apply((s) => d.edit(s, id, ops.toggleCheck))
   else if (card || target.closest('.note-badge')) {
     select(id)
     editBlock(id, card ? 'callout' : 'note', Number(card?.dataset.callout ?? 0))

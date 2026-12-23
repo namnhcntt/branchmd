@@ -1,4 +1,6 @@
-import { bounds, layout, linkPath, type Placed, type ViewNode } from '../core/layout.ts'
+import { bounds, linkPath, type Placed, type ViewNode } from '../core/layout.ts'
+import { layoutAll, panelSpace, shapes, union, type Float, type Rect } from '../core/shapes.ts'
+import type { Group, Link } from '../core/diagram.ts'
 import type { Layout } from '../core/options.ts'
 import { canAnimate, Tween } from './motion.ts'
 
@@ -15,6 +17,31 @@ export function nodeContent(node: ViewNode, isRoot: boolean): HTMLDivElement {
   div.className = `content content-${node.type}${isRoot ? ' is-root' : ''}`
   div.innerHTML = node.html
   return div
+}
+
+/** What is drawn besides the main tree. */
+export interface Extra {
+  floats: Float[]
+  groups: Group[]
+  links: Link[]
+  /** Stable id to tree id. */
+  ids: Record<string, string>
+}
+
+export const NO_EXTRA: Extra = { floats: [], groups: [], links: [], ids: {} }
+
+/** A node (by tree id) or a panel: what a relationship can start or end at. */
+export type Target = { node: string } | { group: string }
+
+/** A selected panel or relationship. */
+export interface Chosen { kind: 'group' | 'link'; id: string }
+
+const PILL_FONT = '12px system-ui, sans-serif'
+let ruler: CanvasRenderingContext2D | null = null
+const textWidth = (text: string) => {
+  ruler ??= document.createElement('canvas').getContext('2d')!
+  ruler.font = PILL_FONT
+  return ruler.measureText(text).width
 }
 
 /** Where a node is on screen right now, which during an animation is between two layouts. */
@@ -41,6 +68,17 @@ export class MindMap {
   private frames = new Map<string, Frame>()
   private nodeMotion = new Tween()
   private viewMotion = new Tween()
+  private extra: Extra = NO_EXTRA
+  private panelLayer = el('g')
+  private relationLayer = el('g')
+  private overlay = el('g')
+  private handle = el('circle', { class: 'handle', r: 5.5, visibility: 'hidden' })
+  private ghost = el('path', { class: 'preview', d: '' })
+  private handleAt: Target | null = null
+  private drawn: ReturnType<typeof shapes> = { panels: [], curves: [] }
+  chosen: Chosen | null = null
+  /** Nodes picked together, for grouping. */
+  marked = new Set<string>()
   private matches = new Set<string>()
   private activeMatch: string | null = null
   private container: HTMLElement
@@ -82,20 +120,23 @@ export class MindMap {
     this.sizes.clear()
   }
 
-  render(root: ViewNode, mode: Layout, maxWidth: number): void {
+  render(root: ViewNode, mode: Layout, maxWidth: number, extra: Extra = NO_EXTRA, instant = false): void {
+    this.extra = extra
     this.size(root, maxWidth)
-    this.placed = layout(root, mode)
+    for (const float of extra.floats) this.size(float.tree, maxWidth)
+    this.placed = layoutAll(root, extra.floats, mode, panelSpace(extra.groups, extra.ids))
     const links = el('g')
     const nodes = el('g')
     this.nodeMotion.cancel()
-    const before = this.frames
+    const before = instant ? new Map<string, Frame>() : this.frames
     const frames = new Map<string, Frame>()
     for (const item of this.placed) {
       const { node, x, y, side } = item
       const link = item.parent ? el('path', { class: 'link', d: linkPath(item), stroke: node.color }) : null
       if (link) links.append(link)
-      const group = el('g', { class: `node${side === -1 ? ' left' : side === 0 ? ' root' : ''}`, 'data-id': node.id })
+      const group = el('g', { class: `node${side === -1 ? ' left' : side === 0 ? (item.node.key.startsWith('~') ? ' floating' : ' root') : ''}`, 'data-id': node.id })
       if (node.id === this.selected) group.classList.add('selected')
+      if (this.marked.has(node.id)) group.classList.add('marked')
       if (this.matches.has(node.id)) group.classList.add('match')
       if (node.id === this.activeMatch) group.classList.add('match-active')
       group.append(el('rect', { class: 'hit', x: x - 2, y: y - 1, width: node.w + 4, height: node.h + 2, rx: 6 }))
@@ -122,8 +163,9 @@ export class MindMap {
       nodes.append(group)
       frames.set(node.key, { x, y, color: node.color, html: node.html, group, link })
     }
-    this.scene.replaceChildren(links, nodes)
+    this.scene.replaceChildren(this.panelLayer, links, this.relationLayer, nodes, this.overlay, this.ghost, this.handle)
     this.frames = frames
+    this.decorate()
     this.animate(before, links, nodes)
     this.apply()
   }
@@ -208,7 +250,130 @@ export class MindMap {
         old.group.style.opacity = String(1 - p)
         if (old.link) old.link.style.opacity = String((1 - p) ** 2)
       }
+      this.decorate()
     })
+  }
+
+  /** Draw panels and relationships around wherever the nodes are right now. */
+  private decorate(): void {
+    const { ids, groups, links } = this.extra
+    this.drawn = shapes(this.placed, ids, groups, links, (item) => this.frames.get(item.node.key) ?? item)
+    const picked = (kind: Chosen['kind'], id: string) => (this.chosen?.kind === kind && this.chosen.id === id ? ' selected' : '')
+    this.panelLayer.replaceChildren(...this.drawn.panels.map(({ group, rect }) => {
+      const g = el('g', { class: `panel${picked('group', group.id)}`, 'data-group': group.id })
+      if (group.color) g.style.setProperty('--tint', group.color)
+      g.append(el('rect', { x: rect.x, y: rect.y, width: rect.w, height: rect.h, rx: 12 }))
+      const title = el('text', { class: 'panel-title', x: rect.x + 10, y: rect.y + 17 })
+      title.textContent = group.title
+      g.append(title)
+      return g
+    }))
+    this.relationLayer.replaceChildren(...this.drawn.curves.map((curve) => {
+      const g = this.relation(curve.link, picked('link', curve.link.id))
+      g.append(el('path', { class: 'relation-hit', d: curve.d }), el('path', { class: 'relation-line', d: curve.d }))
+      for (const d of curve.arrows) g.append(el('path', { class: 'relation-arrow', d }))
+      return g
+    }))
+    // Labels sit above the nodes, so a long one is never hidden.
+    this.overlay.replaceChildren(...this.drawn.curves.filter((c) => c.link.label).map((curve) => {
+      const g = this.relation(curve.link, picked('link', curve.link.id))
+      const width = textWidth(curve.link.label) + 14
+      const [x, y] = curve.mid
+      g.append(el('rect', { class: 'pill', x: x - width / 2, y: y - 10, width, height: 20, rx: 10 }))
+      const text = el('text', { class: 'pill-text', x, y: y + 4 })
+      text.textContent = curve.link.label
+      g.append(text)
+      return g
+    }))
+    this.showHandle(this.handleAt)
+  }
+
+  private relation(link: Link, selected: string): SVGGElement {
+    const g = el('g', { class: `relation${link.dashed ? ' dashed' : ''}${selected}`, 'data-link': link.id })
+    if (link.color) g.style.setProperty('--tint', link.color)
+    return g
+  }
+
+  /** A node's or panel's box in map coordinates. */
+  rectOf(target: Target): Rect | null {
+    if ('group' in target) return this.drawn.panels.find((p) => p.group.id === target.group)?.rect ?? null
+    const item = this.placed.find((p) => p.node.id === target.node)
+    return item ? { x: item.x, y: item.y, w: item.node.w, h: item.node.h } : null
+  }
+
+  /** Where a relationship's label is, in map coordinates. */
+  midOf(link: string): [number, number] | null {
+    return this.drawn.curves.find((c) => c.link.id === link)?.mid ?? null
+  }
+
+  /** The dot to drag a relationship out of: the outer top corner of a node, the right edge of a panel. */
+  showHandle(target: Target | null): void {
+    this.handleAt = target
+    const rect = target && this.rectOf(target)
+    if (!rect) {
+      this.handle.setAttribute('visibility', 'hidden')
+      return
+    }
+    const left = 'node' in target! && this.placed.find((p) => p.node.id === target.node)?.side === -1
+    this.handle.setAttribute('cx', String(left ? rect.x - 8 : rect.x + rect.w + 8))
+    this.handle.setAttribute('cy', String('group' in target! ? rect.y + rect.h / 2 : rect.y - 1))
+    this.handle.setAttribute('visibility', 'visible')
+  }
+
+  get handleTarget(): Target | null {
+    return this.handleAt
+  }
+
+  /** The curve being dragged out, to a point or snapped onto a target. */
+  preview(from: Target | null, to?: Target | [number, number]): void {
+    const a = from && this.rectOf(from)
+    const b = to && (Array.isArray(to) ? { x: to[0], y: to[1], w: 0, h: 0 } : this.rectOf(to))
+    for (const node of this.scene.querySelectorAll('.drop-link')) node.classList.remove('drop-link')
+    if (to && !Array.isArray(to)) {
+      const selector = 'node' in to ? `.node[data-id="${to.node}"]` : `.panel[data-group="${to.group}"]`
+      this.scene.querySelector(selector)?.classList.add('drop-link')
+    }
+    if (!a || !b) return this.ghost.setAttribute('d', '')
+    const [x1, y1] = [a.x + (b.x + b.w / 2 >= a.x + a.w / 2 ? a.w : 0), a.y + a.h / 2]
+    const [x2, y2] = [b.x + (Array.isArray(to) || b.x >= x1 ? 0 : b.w), b.y + b.h / 2]
+    const mid = (x1 + x2) / 2
+    this.ghost.setAttribute('d', `M${x1},${y1}C${mid},${y1} ${mid},${y2} ${x2},${y2}`)
+  }
+
+  choose(chosen: Chosen | null): void {
+    this.chosen = chosen
+    if (chosen) {
+      this.marked.clear()
+      this.select(null)
+      for (const g of this.scene.querySelectorAll('.node.marked')) g.classList.remove('marked')
+    }
+    this.decorate()
+  }
+
+  mark(ids: Iterable<string>): void {
+    this.marked = new Set(ids)
+    for (const group of this.scene.querySelectorAll('.node')) {
+      group.classList.toggle('marked', this.marked.has(group.getAttribute('data-id') ?? ''))
+    }
+  }
+
+  /** Everything drawn, with room around it. */
+  extent(): { x: number; y: number; width: number; height: number } {
+    const base = bounds(this.placed)
+    const rects: Rect[] = [{ x: base.x, y: base.y, w: base.width, h: base.height }]
+    const pad = (x: number, y: number, w: number, h: number) => rects.push({ x: x - 12, y: y - 12, w: w + 24, h: h + 24 })
+    for (const { rect } of this.drawn.panels) pad(rect.x, rect.y, rect.w, rect.h)
+    for (const { points, mid, link } of this.drawn.curves) {
+      for (let t = 0; t <= 1; t += 0.125) {
+        const [a, b, c, d] = points as [number, number][]
+        const at = (i: 0 | 1) => (1 - t) ** 3 * a![i] + 3 * (1 - t) ** 2 * t * b![i] + 3 * (1 - t) * t * t * c![i] + t ** 3 * d![i]
+        pad(at(0), at(1), 0, 0)
+      }
+      const width = link.label ? textWidth(link.label) + 14 : 0
+      pad(mid[0] - width / 2, mid[1] - 10, width, 20)
+    }
+    const all = union(rects)
+    return { x: all.x, y: all.y, width: all.w, height: all.h }
   }
 
   /** Jump to the final geometry, for exports and measurements. */
@@ -256,7 +421,7 @@ export class MindMap {
   fit(smooth = true): boolean {
     const box = this.container.getBoundingClientRect()
     if (!box.width || !box.height || !this.placed.length) return false
-    const b = bounds(this.placed)
+    const b = this.extent()
     const k = Math.min(1.4, (box.width - 24) / b.width, (box.height - 24) / b.height)
     this.moveView({ k, x: box.width / 2 - (b.x + b.width / 2) * k, y: box.height / 2 - (b.y + b.height / 2) * k }, smooth)
     return true
@@ -264,6 +429,10 @@ export class MindMap {
 
   select(id: string | null): void {
     this.selected = id
+    if (id && this.chosen) {
+      this.chosen = null
+      this.decorate()
+    }
     for (const group of this.scene.querySelectorAll('.node')) {
       group.classList.toggle('selected', group.getAttribute('data-id') === id)
     }

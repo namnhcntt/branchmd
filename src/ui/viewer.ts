@@ -1,5 +1,5 @@
 // The script inside an exported HTML file: pan, zoom, fold and switch layout, no editing.
-import { MindMap } from './map.ts'
+import { MindMap, type Extra } from './map.ts'
 import type { ViewNode } from '../core/layout.ts'
 import type { Layout } from '../core/options.ts'
 
@@ -7,11 +7,12 @@ const data = JSON.parse(document.getElementById('data')!.textContent!) as {
   root: ViewNode
   layout: Layout
   maxWidth: number
+  extra: Extra
 }
 const stage = document.getElementById('stage')!
 const map = new MindMap(stage)
 let mode = data.layout
-const draw = () => map.render(data.root, mode, data.maxWidth)
+const draw = () => map.render(data.root, mode, data.maxWidth, data.extra)
 map.onFold = (node) => {
   node.folded = !node.folded
   draw()

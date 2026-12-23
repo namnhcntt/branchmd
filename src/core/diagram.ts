@@ -161,6 +161,8 @@ export interface DiagramDoc {
   /** The document itself; its lines are those of the file until the first block of ours. */
   doc: Doc
   float: Doc
+  /** The file line the standalone list starts on. */
+  floatLine: number
   data: Diagram
   broken: boolean
   /** Every node of both, by tree id. */
@@ -178,7 +180,9 @@ export function readDiagram(source: string): DiagramDoc {
   const nodes = new Map([...doc.nodes, ...float.nodes])
   const byUid = new Map<string, string>()
   for (const node of nodes.values()) if (node.uid && !byUid.has(node.uid)) byUid.set(node.uid, node.id)
-  return { doc, float, data: parts.data, broken: !!parts.broken, nodes, byUid }
+  const at = parts.floating ? source.indexOf(parts.floating, source.indexOf(OPEN)) : -1
+  const floatLine = at < 0 ? Infinity : splitLines(source.slice(0, at)).length
+  return { doc, float, floatLine, data: parts.data, broken: !!parts.broken, nodes, byUid }
 }
 
 // ---- Editing ------------------------------------------------------------------

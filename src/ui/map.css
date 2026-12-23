@@ -69,3 +69,24 @@ foreignObject .content { display: block; width: 100%; max-width: none; }
 .node.match-active .hit { stroke: #f59e0b; stroke-width: 3px; }
 .node.root.match .hit { fill: var(--map-root-bg, color-mix(in srgb, #f59e0b 28%, var(--orca-card, #fff))); stroke: #f59e0b; stroke-width: 3px; }
 .node.root.match-active .hit { stroke-width: 5px; }
+
+.node.floating .hit { fill: var(--map-node-bg, var(--orca-card, #fff)); stroke: var(--orca-muted-foreground, #999); stroke-width: 1.2px; stroke-dasharray: 4 3; }
+.node.floating.selected .hit { stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; stroke-dasharray: none; }
+.node.marked .hit { fill: color-mix(in srgb, var(--orca-ring, #3b82f6) 14%, transparent); stroke: var(--orca-ring, #3b82f6); stroke-width: 1.5px; stroke-dasharray: 5 3; }
+.node.drop-link .hit { stroke: var(--orca-ring, #3b82f6); stroke-width: 3px; stroke-dasharray: none; }
+.panel { --tint: #6b7a90; cursor: pointer; }
+.panel rect { fill: color-mix(in srgb, var(--tint) 11%, transparent); stroke: color-mix(in srgb, var(--tint) 55%, transparent); stroke-width: 1.3px; }
+.panel.selected rect, .panel.drop-link rect { stroke: var(--orca-ring, #3b82f6); stroke-width: 2.5px; }
+.panel-title { font: 600 12px system-ui, sans-serif; fill: color-mix(in srgb, var(--tint) 70%, var(--orca-foreground, #111)); }
+.relation { --tint: var(--orca-muted-foreground, #7a7f89); cursor: pointer; }
+.relation-line { fill: none; stroke: var(--tint); stroke-width: 1.8px; }
+.relation.dashed .relation-line { stroke-dasharray: 6 5; }
+.relation-arrow { fill: var(--tint); stroke: none; }
+.relation-hit { fill: none; stroke: transparent; stroke-width: 14px; }
+.relation.selected .relation-line { stroke: var(--orca-ring, #3b82f6); stroke-width: 3px; }
+.relation.selected .relation-arrow { fill: var(--orca-ring, #3b82f6); }
+.pill { fill: var(--orca-background, #fff); stroke: var(--tint); stroke-width: 1px; }
+.relation.selected .pill { stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; }
+.pill-text { font: 12px system-ui, sans-serif; fill: var(--orca-foreground, #111); text-anchor: middle; }
+.handle { fill: var(--orca-background, #fff); stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; cursor: crosshair; }
+.preview { fill: none; stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; stroke-dasharray: 5 4; pointer-events: none; }

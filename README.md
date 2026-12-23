@@ -64,6 +64,14 @@ The map works without a mouse.
 
 Map edits are written back as small changes to the lines involved. Frontmatter, paragraphs, quotes, comments and untouched sections are kept as written. After each edit the document is parsed again and compared with the expected tree; an edit that Markdown cannot express (a heading inside a list item, a seventh heading level) is refused instead of guessed. Paragraphs, quotes and comments are not nodes; they travel with the heading or list item that contains them.
 
+## Diagram features (draft)
+
+- **Relationships** between any two nodes or panels: drag the dot that appears on a node or panel, or use **Link** / `Ctrl/Cmd+L`. Select one and press `F2` to label it; right-click for direction, line style and colour.
+- **Standalone nodes**: double-click empty canvas or use **+ Floating**, then drag them anywhere. They take children, notes, flags and colours like any node.
+- **Group panels**: pick nodes with `Shift/Cmd+click` or `Shift+drag`, then **Group** / `Ctrl/Cmd+G`, or right-click a node for **Group subtree in panel**. Ungrouping never deletes nodes.
+
+Everything stays in the same Markdown file. Nodes that a relationship or panel points at get an invisible `<!-- id:n1 -->`; standalone nodes and the diagram sit in two comment-delimited blocks at the end of the file. A file that uses none of this is left exactly as it was.
+
 ## Frontmatter options
 
 Options go under `branchmd:` or, for markmap files, `markmap:`. With both, `branchmd:` wins.
@@ -88,7 +96,9 @@ markmap:
 - Merging keeps the target's checkbox, flag and priority; where both have one, the source's is dropped. A heading with sub-headings cannot merge into a list item.
 - Underlined (`===`) headings can be flagged but not numbered.
 - The host app may claim some Ctrl/Cmd shortcuts before the map sees them; the toolbar and the node menu offer the same actions.
-- Code, table and math block nodes can be moved and deleted on the map; edit their content in the Markdown pane.
+- Code, table and math block nodes can be moved and deleted on the map; edit their content in the Markdown pane. They cannot be linked or grouped.
+- Standalone nodes and main-map nodes cannot yet be dragged into each other.
+- Relationship curves are not routed around nodes, so a long one can cross others.
 
 ## Develop
 

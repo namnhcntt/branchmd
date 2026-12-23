@@ -1,3 +1,4 @@
+import type { Group, Link } from '../core/diagram.ts'
 import { FLAGS, ICONS, PRIORITIES, splitLabel } from '../core/markers.ts'
 import type { MapNode } from '../core/parse.ts'
 import { BRANCH_COLORS } from '../core/themes.ts'
@@ -13,7 +14,7 @@ export interface MenuEntry {
   swatch?: string
 }
 
-type Section = { heading?: string; grid?: boolean; entries: MenuEntry[] }
+export type Section = { heading?: string; grid?: boolean; entries: MenuEntry[] }
 
 /** What the node's right-click menu offers. */
 export function menuSections(node: MapNode, folded: boolean, readOnly: boolean): Section[] {
@@ -42,6 +43,11 @@ export function menuSections(node: MapNode, folded: boolean, readOnly: boolean):
       ...(node.checked === null ? [] : [edit({ command: 'check', label: 'Toggle checkbox', hint: 'Ctrl+Shift+X' })]),
       { command: 'fold', label: folded ? 'Expand' : 'Fold', hint: 'Ctrl+/', disabled: !node.children.length },
       edit({ command: 'delete', label: 'Delete', hint: 'Del' }, !synthetic)
+    ] },
+    { heading: 'Diagram', entries: [
+      edit({ command: 'link', label: 'Add relationship…', hint: 'Ctrl+L' }),
+      edit({ command: 'group', label: 'Group in panel', hint: 'Ctrl+G' }),
+      edit({ command: 'group-branch', label: 'Group subtree in panel' })
     ] },
     { heading: 'Numbering', entries: [
       edit({ command: 'number', label: 'Number children (1, 2, 3)' }, numberable),
@@ -103,3 +109,43 @@ export function openMenu(menu: HTMLElement, sections: Section[], x: number, y: n
   menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - menu.offsetHeight - 4))}px`
   menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
 }
+
+const tints = (current: string, readOnly: boolean): Section => ({
+  heading: 'Color', grid: true,
+  entries: [{ command: 'tint:', label: '∅', title: 'Default', disabled: readOnly, pressed: !current },
+    ...BRANCH_COLORS.map((c) => ({ command: `tint:${c.color}`, label: '', title: c.name, swatch: c.color, pressed: current === c.color, disabled: readOnly }))]
+})
+
+export function groupSections(group: Group, picked: number, readOnly: boolean): Section[] {
+  const entry = (command: string, label: string, hint?: string, disabled = false): MenuEntry =>
+    ({ command, label, hint, disabled: readOnly || disabled })
+  return [
+    { entries: [
+      entry('rename-item', 'Rename panel', 'F2'),
+      entry('link', 'Add relationship from panel…', 'Ctrl+L'),
+      entry('group-add', 'Add selected nodes', undefined, !picked),
+      entry('group-remove', 'Remove selected nodes', undefined, !picked)
+    ] },
+    tints(group.color, readOnly),
+    { entries: [entry('delete-item', 'Ungroup (keeps the nodes)', 'Del')] }
+  ]
+}
+
+export function linkSections(link: Link, readOnly: boolean): Section[] {
+  const entry = (command: string, label: string, pressed = false, hint?: string): MenuEntry =>
+    ({ command, label, pressed, hint, disabled: readOnly })
+  return [
+    { entries: [entry('rename-item', 'Edit label', false, 'F2')] },
+    { heading: 'Direction', grid: true, entries: [
+      { ...entry('dir:forward', '→', link.dir === 'forward'), title: 'One way' },
+      { ...entry('dir:both', '↔', link.dir === 'both'), title: 'Both ways' },
+      { ...entry('dir:none', '—', link.dir === 'none'), title: 'No arrow' }
+    ] },
+    { entries: [entry('style:solid', 'Solid line', !link.dashed), entry('style:dashed', 'Dashed line', link.dashed)] },
+    tints(link.color, readOnly),
+    { entries: [entry('delete-item', 'Delete relationship', false, 'Del')] }
+  ]
+}
+
+export const canvasSections = (readOnly: boolean): Section[] =>
+  [{ entries: [{ command: 'floating-here', label: 'Add standalone node', disabled: readOnly }] }]

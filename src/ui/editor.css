@@ -64,3 +64,5 @@ button, summary { transition: background-color 0.12s ease-out, border-color 0.12
 #search input { font: inherit; color: inherit; width: 240px; min-width: 0; flex: 1; background: var(--orca-background, #fff); border: 1px solid var(--orca-border, #ccc); border-radius: 6px; padding: 3px 7px; }
 #search output { min-width: 44px; text-align: center; color: var(--orca-muted-foreground, #777); }
 @media (prefers-reduced-motion: reduce) { #search { animation: none; } }
+#marquee { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--orca-ring, #3b82f6); background: color-mix(in srgb, var(--orca-ring, #3b82f6) 12%, transparent); }
+#hint { position: absolute; z-index: 5; left: 50%; bottom: 10px; transform: translateX(-50%); pointer-events: none; white-space: nowrap; padding: 3px 10px; border-radius: 6px; background: var(--orca-primary, #2563eb); color: var(--orca-primary-foreground, #fff); font-size: 12px; }

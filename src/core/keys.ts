@@ -27,7 +27,11 @@ export const SHORTCUTS: [string, string][] = [
   ['Alt+Shift+0, Alt+Shift+1…5', 'Fold to level 1, expand to level 1…5'],
   ['Ctrl/Cmd+Shift+1…5', 'Toggle priority 1️⃣…5️⃣'],
   ['Ctrl/Cmd+Shift+X', 'Toggle checkbox'],
-  ['Right-click', 'Node menu'],
+  ['Right-click', 'Menu for a node, panel, relationship or the canvas'],
+  ['Ctrl/Cmd+L, or drag the dot', 'Add a relationship'],
+  ['Shift/Cmd+click, Shift+drag', 'Pick several nodes'],
+  ['Ctrl/Cmd+G', 'Group picked nodes in a panel'],
+  ['Double-click empty space', 'Add a standalone node'],
   ['Drag / Alt+drag', 'Move / merge'],
   ['Ctrl/Cmd+Z, +Shift+Z, Ctrl+Y', 'Undo / redo'],
   ['Ctrl/Cmd+0, Ctrl/Cmd+= / −', 'Fit, zoom'],
@@ -56,6 +60,8 @@ export function keyAction(event: KeyInput, left = false): string | undefined {
     if (shiftKey && letter === 'm') return 'menu'
     if (shiftKey && letter === 'x') return 'check'
     if (!shiftKey && letter === 't') return 'note'
+    if (!shiftKey && letter === 'l') return 'link'
+    if (!shiftKey && letter === 'g') return 'group'
     if (!shiftKey && letter === 'f') return 'search'
     if (!shiftKey && key === '.') return 'menu'
     if (digit === '0' && !shiftKey) return 'fit'
