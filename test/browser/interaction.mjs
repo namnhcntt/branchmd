@@ -411,6 +411,34 @@ try {
   await click(...await emptySpot())
   assert.deepEqual(await barCommands(), [], 'a click on empty canvas lets go')
 
+  // One node picked by the marquee: the toolbar acts on it.
+  const one = await box(NODE('Publish'))
+  await dragTo([one.x + one.w + 30, one.y + one.h + 8], [one.x + one.w - 4, one.y + 4], { modifiers: 8 })
+  assert.equal(await count('.node.marked'), 1)
+  await barButton('child')
+  await type('Under')
+  await key('Enter')
+  assert.match(await text(), /- Publish\n  - Under/)
+  await key('z', 4, 'KeyZ', 90)
+  await key('z', 4, 'KeyZ', 90)
+  assert.equal(await text(), baseline)
+  // Picked then unpicked: Delete removes the node the toolbar describes.
+  await click(...await nodeAt('Export'))
+  await click(...await nodeAt('Publish'), { modifiers: 8 })
+  await click(...await nodeAt('Export'), { modifiers: 8 })
+  await barButton('delete')
+  assert.doesNotMatch(await text(), /^- Publish/m)
+  assert.match(await text(), /^- Export/m)
+  await key('z', 4, 'KeyZ', 90)
+
+  // Main branches under a synthetic centre have siblings.
+  await open('## Alpha\n\n- a\n\n## Beta\n\n- b\n')
+  await click(...await nodeAt('Alpha'))
+  await has('sibling')
+  await open(baseline)
+  await click(...await nodeAt('Product'))
+  assert.ok(!(await barCommands()).includes('sibling'))
+
   // ---- Zoom and pan ----------------------------------------------------------------
   const view = async () => { const m = /translate\(([^,]+),([^)]+)\) scale\(([^)]+)\)/.exec(await run(`document.querySelector('.mindmap > g').getAttribute('transform')`)); return { x: +m[1], y: +m[2], k: +m[3] } }
   const under = (v, [px, py], at) => [(px - at.x - v.x) / v.k, (py - at.y - v.y) / v.k]
@@ -547,6 +575,24 @@ try {
   const fold = await box(`(${NODE('Share')}).closest('.node').querySelector('.fold-hit')`)
   await tap(fold.x + fold.w / 2, fold.y + fold.h / 2)
   assert.ok(await count('.node') < dotCount, 'fold by touch')
+  // Zoomed out, the large touch targets do not take taps meant for a node.
+  await open(baseline)
+  for (let i = 0; i < 4; i++) await button('zoom-out')
+  await settle()
+  assert.ok((await view()).k < 0.55)
+  for (const label of ['Publish', 'Export', 'Share', 'Capture', 'Tags']) {
+    const small = await box(NODE(label))
+    for (const [fx, fy] of [[0.5, 0.5], [0.9, 0.15], [0.75, 0.7]]) {
+      await tap(...await emptySpot())
+      const at = [small.x + small.w * fx, small.y + small.h * fy]
+      await fingers('touchStart', at); await lift(); await fingers('touchStart', at); await lift(); await settle()
+      assert.equal(await hidden('#hint'), true, `${label} ${fx},${fy} starts no link`)
+      assert.equal(await hidden('#rename'), false, `${label} ${fx},${fy} edits`)
+      assert.equal(await run(`document.querySelector('#rename').value`), label)
+      await key('Escape')
+    }
+  }
+  assert.equal(await text(), undefined)
   await send('Emulation.setTouchEmulationEnabled', { enabled: false })
 
   assert.deepEqual(errors, [])

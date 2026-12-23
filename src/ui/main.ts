@@ -833,9 +833,15 @@ function barItems(): BarItem[] | null {
     const found = model.data.groups.find((g) => g.id === id)
     return found ? groupItems(found, session.readOnly) : null
   }
-  const id = map.selected ?? (map.marked.size ? [...map.marked][0]! : null)
+  const id = barTarget()
   const node = id ? model.nodes.get(id) : null
-  return id && node ? nodeItems(node, map.marked.size, d.isFloatingRoot(id), session.readOnly) : null
+  return id && node ? nodeItems(node, map.marked.size, d.isFloatingRoot(id), id === viewRoot(doc).id, session.readOnly) : null
+}
+
+/** The node the toolbar shows and acts on: the only picked one, else the selected one. */
+function barTarget(): string | null {
+  const [first] = map.marked
+  return map.marked.size === 1 ? first! : map.selected ?? first ?? null
 }
 
 /** Once per burst of selection changes. */
@@ -867,14 +873,15 @@ bar.addEventListener('click', (event) => {
   const command = button.dataset.command!
   finishRename()
   if (command === 'markers') {
-    const id = map.selected
+    const id = barTarget()
     const node = id ? model.nodes.get(id) : null
     if (!id || !node) return
+    select(id)
     menuFor = id
     const at = button.getBoundingClientRect()
     return openMenu(menu, markerSections(node, session.readOnly), at.left, at.bottom + 4)
   }
-  runCommand(command, map.selected ?? '')
+  runCommand(command, map.chosen ? '' : barTarget() ?? '')
   // Editors that opened keep the focus; otherwise it goes back to the map.
   if (!renaming && menu.hidden && $('popover').hidden && $('search').hidden) stage.focus()
 })
@@ -993,6 +1000,13 @@ const deselect = () => {
   map.mark([])
 }
 
+/** The larger touch targets give way to a node under the same point. */
+function aimed(event: PointerEvent): Element {
+  const target = event.target as Element
+  if (!target.matches('.handle-hit, .fold-hit')) return target
+  return document.elementsFromPoint(event.clientX, event.clientY).find((e) => e.matches('.node .hit')) ?? target
+}
+
 // ---- Touch ----------------------------------------------------------------------
 
 const LONG_PRESS = 500
@@ -1037,7 +1051,7 @@ function touchDown(event: PointerEvent): void {
     map.svg.setPointerCapture(event.pointerId)
     return
   }
-  const target = event.target as Element
+  const target = aimed(event)
   if (target.closest('.fold, .fold-hit, .check, a, .callout, .note-badge')) return
   event.preventDefault()
   finishRename()
@@ -1088,7 +1102,7 @@ function tap(target: Element, x: number, y: number): void {
 map.svg.addEventListener('pointerdown', (event) => {
   lastPointer = event.pointerType
   if (event.pointerType === 'touch') return touchDown(event)
-  const target = event.target as Element
+  const target = aimed(event)
   pressed = null
   // Ctrl+click opens the menu on macOS and must not start a drag.
   if (event.button !== 0 || (mac && event.ctrlKey) || target.closest('.fold, .fold-hit, .check, a, .callout, .note-badge')) return

@@ -70026,7 +70026,7 @@ function groupItems(group2, readOnly3) {
     entry("delete-item", "Ungroup", readOnly3, { title: "Remove the panel; the nodes stay (Del)" })
   ];
 }
-function nodeItems(node, marked, floatingRoot, readOnly3) {
+function nodeItems(node, marked, floatingRoot, centre2, readOnly3) {
   if (marked > 1) {
     return [
       entry("group", `Group ${marked} nodes`, readOnly3, { title: "Group in panel (Ctrl/Cmd+G)" }),
@@ -70037,10 +70037,9 @@ function nodeItems(node, marked, floatingRoot, readOnly3) {
   const synthetic = node.type === "root";
   const off = readOnly3 || !labelled;
   const flag = splitLabel(labelled ? node.text : "", node.type === "heading");
-  const top2 = !node.parent || node.parent.type === "root";
   return [
     entry("child", "+ Child", readOnly3 || !(labelled || synthetic), { title: "Add child (Ctrl+Enter)" }),
-    ...floatingRoot || synthetic || top2 && node.type === "heading" ? [] : [entry("sibling", "+ Sibling", off, { title: "Add sibling (Enter)" })],
+    ...floatingRoot || centre2 ? [] : [entry("sibling", "+ Sibling", off, { title: "Add sibling (Enter)" })],
     entry("edit", "Edit", off, { title: "Edit title (Space)" }),
     entry("note", "Note", off),
     entry("callout", "Callout", off),
@@ -70900,9 +70899,13 @@ function barItems() {
     const found = model.data.groups.find((g) => g.id === id3);
     return found ? groupItems(found, session.readOnly) : null;
   }
-  const id2 = map3.selected ?? (map3.marked.size ? [...map3.marked][0] : null);
+  const id2 = barTarget();
   const node = id2 ? model.nodes.get(id2) : null;
-  return id2 && node ? nodeItems(node, map3.marked.size, isFloatingRoot(id2), session.readOnly) : null;
+  return id2 && node ? nodeItems(node, map3.marked.size, isFloatingRoot(id2), id2 === viewRoot(doc2).id, session.readOnly) : null;
+}
+function barTarget() {
+  const [first] = map3.marked;
+  return map3.marked.size === 1 ? first : map3.selected ?? first ?? null;
 }
 var barDue = false;
 function updateBar() {
@@ -70929,14 +70932,15 @@ bar.addEventListener("click", (event) => {
   const command2 = button2.dataset.command;
   finishRename();
   if (command2 === "markers") {
-    const id2 = map3.selected;
+    const id2 = barTarget();
     const node = id2 ? model.nodes.get(id2) : null;
     if (!id2 || !node) return;
+    select(id2);
     menuFor = id2;
     const at = button2.getBoundingClientRect();
     return openMenu(menu, markerSections(node, session.readOnly), at.left, at.bottom + 4);
   }
-  runCommand(command2, map3.selected ?? "");
+  runCommand(command2, map3.chosen ? "" : barTarget() ?? "");
   if (!renaming && menu.hidden && $("popover").hidden && $("search").hidden) stage.focus();
 });
 var drag = null;
@@ -71025,6 +71029,11 @@ var deselect = () => {
   map3.select(null);
   map3.mark([]);
 };
+function aimed(event) {
+  const target = event.target;
+  if (!target.matches(".handle-hit, .fold-hit")) return target;
+  return document.elementsFromPoint(event.clientX, event.clientY).find((e) => e.matches(".node .hit")) ?? target;
+}
 var LONG_PRESS = 500;
 var SLOP = 8;
 var fingers = /* @__PURE__ */ new Map();
@@ -71055,7 +71064,7 @@ function touchDown(event) {
     map3.svg.setPointerCapture(event.pointerId);
     return;
   }
-  const target = event.target;
+  const target = aimed(event);
   if (target.closest(".fold, .fold-hit, .check, a, .callout, .note-badge")) return;
   event.preventDefault();
   finishRename();
@@ -71102,7 +71111,7 @@ function tap(target, x, y) {
 map3.svg.addEventListener("pointerdown", (event) => {
   lastPointer = event.pointerType;
   if (event.pointerType === "touch") return touchDown(event);
-  const target = event.target;
+  const target = aimed(event);
   pressed = null;
   if (event.button !== 0 || mac2 && event.ctrlKey || target.closest(".fold, .fold-hit, .check, a, .callout, .note-badge")) return;
   event.preventDefault();

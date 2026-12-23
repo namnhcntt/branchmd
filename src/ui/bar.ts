@@ -37,8 +37,8 @@ export function groupItems(group: Group, readOnly: boolean): BarItem[] {
   ]
 }
 
-/** `marked`: how many nodes are picked together. `floatingRoot`: a standalone node, which has no siblings to add. */
-export function nodeItems(node: MapNode, marked: number, floatingRoot: boolean, readOnly: boolean): BarItem[] {
+/** `marked`: how many nodes are picked together. A standalone node and the centre of the map have no siblings to add. */
+export function nodeItems(node: MapNode, marked: number, floatingRoot: boolean, centre: boolean, readOnly: boolean): BarItem[] {
   if (marked > 1) {
     return [
       entry('group', `Group ${marked} nodes`, readOnly, { title: 'Group in panel (Ctrl/Cmd+G)' }),
@@ -49,10 +49,9 @@ export function nodeItems(node: MapNode, marked: number, floatingRoot: boolean, 
   const synthetic = node.type === 'root'
   const off = readOnly || !labelled
   const flag = splitLabel(labelled ? node.text : '', node.type === 'heading')
-  const top = !node.parent || node.parent.type === 'root'
   return [
     entry('child', '+ Child', readOnly || !(labelled || synthetic), { title: 'Add child (Ctrl+Enter)' }),
-    ...(floatingRoot || synthetic || (top && node.type === 'heading') ? [] : [entry('sibling', '+ Sibling', off, { title: 'Add sibling (Enter)' })]),
+    ...(floatingRoot || centre ? [] : [entry('sibling', '+ Sibling', off, { title: 'Add sibling (Enter)' })]),
     entry('edit', 'Edit', off, { title: 'Edit title (Space)' }),
     entry('note', 'Note', off),
     entry('callout', 'Callout', off),
