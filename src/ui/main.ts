@@ -151,7 +151,10 @@ function draw(): void {
   root = viewTree(doc, options, folds, theme)
   extra = viewExtra(model, options, folds, theme)
   if (mode() === 'markdown') return
-  if (map.chosen && !(map.chosen.kind === 'link' ? model.data.links : model.data.groups).some((x) => x.id === map.chosen!.id)) map.chosen = null
+  if (map.chosen && !(map.chosen.kind === 'link' ? model.data.links : model.data.groups).some((x) => x.id === map.chosen!.id)) {
+    map.chosen = null
+    map.selected = viewRoot(doc).id
+  }
   map.render(root, currentLayout(), options.maxWidth, extra)
   if (!fitted) fitted = map.fit(false)
   // Undo, folding or an outside write can remove the selected node: keep the keyboard somewhere.
@@ -202,7 +205,10 @@ function commit(edit: (source: string) => ops.EditResult): ops.EditResult | null
 /** A panel or relationship edit; what it made or changed stays selected. */
 function applyDiagram(kind: Chosen['kind'], edit: (source: string) => ops.EditResult): string | null {
   const result = commit(edit)
-  if (result) map.choose(result.id ? { kind, id: result.id } : null)
+  if (result) {
+    map.choose(result.id ? { kind, id: result.id } : null)
+    if (!result.id) map.select(viewRoot(doc).id)
+  }
   return result?.id ?? null
 }
 
@@ -420,7 +426,8 @@ function add(kind: 'child' | 'sibling' | 'sibling-above', id = map.selected): vo
 function addFloating(x: number, y: number): void {
   const before = map.selected
   const next = apply((s) => d.addFloating(s, x, y))
-  if (next) startRename(next, before)
+  // Escape undoes the new node, also when nothing was selected before.
+  if (next) startRename(next, before ?? viewRoot(doc).id)
 }
 
 const withSelection = (edit: (s: string, id: string) => ops.EditResult) => () => {
@@ -436,6 +443,15 @@ const unlessFloating = (act: (id: string) => ops.EditResult | null | void, child
     notify('A standalone node is placed by dragging it')
   } else act(id)
 }
+/** Delete every picked node in one step: last first, so earlier positions stay valid. */
+function removeMarked(): void {
+  const order = (a: string, b: string) => b.localeCompare(a, 'en', { numeric: true })
+  const ids = [...map.marked]
+    .filter((id) => ![...map.marked].some((other) => id.startsWith(`${other}.`)))
+    .sort(order)
+  apply((s) => ({ text: ids.reduce((text, id) => d.edit(text, id, ops.remove).text, s), id: null }))
+}
+
 const structure = (edit: (s: string, id: string) => ops.EditResult, childToo = false) =>
   unlessFloating((id) => void apply((s) => d.edit(s, id, edit)), childToo)
 
@@ -490,7 +506,7 @@ const actions: Record<string, () => void> = {
     const next = apply((s) => d.edit(s, id, ops.wrapParent))
     if (next) startRename(next, id)
   }),
-  delete: () => (map.chosen ? deleteChosen() : withSelection(ops.remove)()),
+  delete: () => (map.chosen ? deleteChosen() : map.marked.size ? removeMarked() : withSelection(ops.remove)()),
   up: structure((s, id) => ops.moveStep(s, id, -1)),
   down: structure((s, id) => ops.moveStep(s, id, 1)),
   indent: structure(ops.indentNode),
@@ -701,8 +717,9 @@ function showOtherMenu(target: Element, at: { x: number; y: number }): void {
   const chosen = chosenFrom(target)
   let sections: Section[]
   if (chosen) {
+    // Read before selecting the panel: a single clicked node is what gets added or removed.
+    const marked = picked()
     map.selected = null
-    const marked = [...map.marked]
     map.choose(chosen)
     map.mark(marked)
     const found = model.data.groups.find((g) => g.id === chosen.id)
@@ -809,7 +826,7 @@ let drag: Drag | null = null
 let drop: { id: string; position: DropMode } | null = null
 let pointer = { x: 0, y: 0 }
 /** What the last press was on: pointer capture retargets the double-click. */
-let pressed: { node: string | null; chosen: Chosen | null } = { node: null, chosen: null }
+let pressed: { node: string | null; chosen: Chosen | null } | null = null
 const marquee = $('marquee')
 const mac = /Mac/.test(navigator.platform)
 
@@ -846,6 +863,7 @@ function aimLink(from: Target, x: number, y: number): Target | null {
 
 map.svg.addEventListener('pointerdown', (event) => {
   const target = event.target as Element
+  pressed = null
   // Ctrl+click opens the menu on macOS and must not start a drag.
   if (event.button !== 0 || (mac && event.ctrlKey) || target.closest('.fold, .check, a, .callout, .note-badge')) return
   event.preventDefault()
@@ -889,15 +907,16 @@ map.svg.addEventListener('pointerdown', (event) => {
     drag = { ...start, kind: 'node', id, home: rect ? { x: rect.x, y: rect.y } : undefined }
     return
   }
-  if (chosen) {
+  // Shift+drag is always the marquee, also when it starts on a panel or a curve.
+  if (chosen && !event.shiftKey) {
     // The picked nodes stay picked, so they can be added to or removed from the panel.
     const marked = [...map.marked]
     map.selected = null
     map.select(null)
     map.choose(chosen)
     map.mark(marked)
-  } else if (!event.shiftKey) {
-    map.mark([])
+  } else {
+    if (!event.shiftKey) map.mark([])
     if (map.chosen) map.choose(null)
   }
   drag = { ...start, kind: event.shiftKey ? 'marquee' : 'pan', id: null }
@@ -1042,7 +1061,7 @@ map.svg.addEventListener('pointercancel', () => {
 })
 
 map.svg.addEventListener('dblclick', (event) => {
-  if (!$('popover').hidden || linking || event.shiftKey || event.metaKey || event.ctrlKey) return
+  if (!pressed || !$('popover').hidden || linking || event.shiftKey || event.metaKey || event.ctrlKey) return
   // Pointer capture retargets the event, so go by what the press was on.
   if (pressed.node) {
     if (map.selected) startRename(map.selected)

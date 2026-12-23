@@ -55938,7 +55938,7 @@ function decodeTrieDict(input2, resultLength, atomCount, dict1AtomCount, ngramCo
   readNgramReferences(ngramCount - dictSize + dict1AtomCount, dictSize + dict2AtomCount);
   readNgramReferences(dictSize - dict1AtomCount, dict1AtomCount);
   const pool = new Uint16Array(poolSize);
-  let write = 0;
+  let write2 = 0;
   for (let index = 0; index < ngramIndex; index++) {
     for (let half = 0; half < 2; half++) {
       const source = references[index * 2 + half];
@@ -55947,9 +55947,9 @@ function decodeTrieDict(input2, resultLength, atomCount, dict1AtomCount, ngramCo
         let read = start[source];
         const readEnd = read + length[source];
         while (read < readEnd)
-          pool[write++] = pool[read++];
+          pool[write2++] = pool[read++];
       } else {
-        pool[write++] = value;
+        pool[write2++] = value;
       }
     }
   }
@@ -68247,6 +68247,15 @@ function assemble({ body, floating, data: data2, broken, eol: eol2 }) {
   if (written) add2(written);
   return out;
 }
+function write(parts) {
+  const text3 = assemble(parts);
+  const again = split(text3);
+  const shape = (p) => JSON.stringify([p.body.trimEnd(), p.floating.trim(), p.broken.trim(), p.broken ? null : p.data]);
+  if (shape(again) !== shape(parts)) {
+    throw refuse("The diagram cannot be written after this document; close any open code fence or comment at its end");
+  }
+  return text3;
+}
 function readDiagram(source) {
   const parts = split(source);
   const doc3 = parse2(parts.body);
@@ -68302,7 +68311,7 @@ function edit(source, id2, op) {
     forget(parts.data, gone);
     release(parts, was);
   }
-  return { text: assemble(parts), id: global(side, result.id) };
+  return { text: write(parts), id: global(side, result.id) };
 }
 function editPair(source, id2, targetId, op) {
   if (sideOf(id2) !== sideOf(targetId)) throw refuse("Standalone nodes and the main map cannot be moved into each other yet");
@@ -68313,17 +68322,22 @@ function merge3(source, id2, targetId) {
   const from = nodes.get(id2)?.uid;
   const to = nodes.get(targetId)?.uid;
   let text3 = source;
+  const was = referenced(split(source).data);
   if (from && to && from !== to) {
-    const parts = split(source);
+    const parts2 = split(source);
     const swap = (value) => value === from ? to : value;
-    for (const g of parts.data.groups) {
+    for (const g of parts2.data.groups) {
       g.members = [...new Set(g.members.map(swap))];
       g.branches = [...new Set(g.branches.map(swap))];
     }
-    parts.data.links = parts.data.links.map((l) => ({ ...l, from: swap(l.from), to: swap(l.to) })).filter((l) => l.from !== l.to);
-    text3 = assemble(parts);
+    parts2.data.links = parts2.data.links.map((l) => ({ ...l, from: swap(l.from), to: swap(l.to) })).filter((l) => l.from !== l.to);
+    text3 = write(parts2);
   }
-  return editPair(text3, id2, targetId, merge2);
+  const result = editPair(text3, id2, targetId, merge2);
+  const parts = split(result.text);
+  if (parts.broken) return result;
+  release(parts, was);
+  return { text: write(parts), id: result.id };
 }
 function mergeIntoParent(source, id2) {
   const parent = readDiagram(source).nodes.get(id2)?.parent;
@@ -68342,7 +68356,7 @@ function change(source, act) {
   const was = referenced(parts.data);
   const id2 = act(parts, was);
   release(parts, was);
-  return { text: assemble(parts), id: id2 };
+  return { text: write(parts), id: id2 };
 }
 var nextId = (prefix, used) => {
   let n = 1;
@@ -68424,6 +68438,9 @@ function removeFromGroup(source, id2, ids) {
   const uids = new Set(ids.map((n) => nodes.get(n)?.uid));
   return change(source, (parts) => {
     const group2 = groupOf(parts, id2);
+    if (![...group2.members, ...group2.branches].some((m) => uids.has(m))) {
+      throw refuse("Those nodes are not in the panel on their own; a node inside a grouped branch stays with it");
+    }
     group2.members = group2.members.filter((m) => !uids.has(m));
     group2.branches = group2.branches.filter((m) => !uids.has(m));
     if (!group2.members.length && !group2.branches.length) throw refuse("That would empty the panel; use Ungroup");
@@ -68448,7 +68465,7 @@ function addFloating(source, x, y, label = "New node") {
   parts.floating = `${before}- ${text3} <!-- floating:${px},${py} -->${parts.eol}`;
   const added = parse2(parts.floating).root.children;
   if (added.length !== count2 + 1) throw refuse("A standalone node cannot be added after what is in that block; edit it in the Markdown pane");
-  return { text: assemble(parts), id: FLOAT + added[count2].id };
+  return { text: write(parts), id: FLOAT + added[count2].id };
 }
 function moveFloating(source, id2, x, y) {
   if (!isFloatingRoot(id2)) throw refuse("Only standalone nodes are placed freely");
@@ -70108,7 +70125,10 @@ function draw() {
   root = viewTree(doc2, options, folds, theme2);
   extra = viewExtra(model, options, folds, theme2);
   if (mode() === "markdown") return;
-  if (map3.chosen && !(map3.chosen.kind === "link" ? model.data.links : model.data.groups).some((x) => x.id === map3.chosen.id)) map3.chosen = null;
+  if (map3.chosen && !(map3.chosen.kind === "link" ? model.data.links : model.data.groups).some((x) => x.id === map3.chosen.id)) {
+    map3.chosen = null;
+    map3.selected = viewRoot(doc2).id;
+  }
   map3.render(root, currentLayout(), options.maxWidth, extra);
   if (!fitted) fitted = map3.fit(false);
   let id2 = map3.selected;
@@ -70151,7 +70171,10 @@ function commit(edit2) {
 }
 function applyDiagram(kind, edit2) {
   const result = commit(edit2);
-  if (result) map3.choose(result.id ? { kind, id: result.id } : null);
+  if (result) {
+    map3.choose(result.id ? { kind, id: result.id } : null);
+    if (!result.id) map3.select(viewRoot(doc2).id);
+  }
   return result?.id ?? null;
 }
 function apply(edit2) {
@@ -70336,7 +70359,7 @@ function add(kind, id2 = map3.selected) {
 function addFloating2(x, y) {
   const before = map3.selected;
   const next = apply((s) => addFloating(s, x, y));
-  if (next) startRename(next, before);
+  if (next) startRename(next, before ?? viewRoot(doc2).id);
 }
 var withSelection = (edit2) => () => {
   const id2 = map3.selected;
@@ -70349,6 +70372,11 @@ var unlessFloating = (act, childToo = false) => () => {
     notify("A standalone node is placed by dragging it");
   } else act(id2);
 };
+function removeMarked() {
+  const order = (a, b) => b.localeCompare(a, "en", { numeric: true });
+  const ids = [...map3.marked].filter((id2) => ![...map3.marked].some((other) => id2.startsWith(`${other}.`))).sort(order);
+  apply((s) => ({ text: ids.reduce((text3, id2) => edit(text3, id2, remove2).text, s), id: null }));
+}
 var structure = (edit2, childToo = false) => unlessFloating((id2) => void apply((s) => edit(s, id2, edit2)), childToo);
 var linking = null;
 var hint = $("hint");
@@ -70386,7 +70414,7 @@ var actions = {
     const next = apply((s) => edit(s, id2, wrapParent));
     if (next) startRename(next, id2);
   }),
-  delete: () => map3.chosen ? deleteChosen() : withSelection(remove2)(),
+  delete: () => map3.chosen ? deleteChosen() : map3.marked.size ? removeMarked() : withSelection(remove2)(),
   up: structure((s, id2) => moveStep(s, id2, -1)),
   down: structure((s, id2) => moveStep(s, id2, 1)),
   indent: structure(indentNode),
@@ -70581,8 +70609,8 @@ function showOtherMenu(target, at) {
   const chosen = chosenFrom(target);
   let sections;
   if (chosen) {
+    const marked = picked();
     map3.selected = null;
-    const marked = [...map3.marked];
     map3.choose(chosen);
     map3.mark(marked);
     const found = model.data.groups.find((g) => g.id === chosen.id);
@@ -70666,7 +70694,7 @@ map3.svg.addEventListener("wheel", () => closeMenu(), { passive: true });
 var drag = null;
 var drop2 = null;
 var pointer = { x: 0, y: 0 };
-var pressed = { node: null, chosen: null };
+var pressed = null;
 var marquee = $("marquee");
 var mac2 = /Mac/.test(navigator.platform);
 var nodeFrom = (target) => target?.closest(".node")?.getAttribute("data-id") ?? null;
@@ -70696,6 +70724,7 @@ function aimLink(from, x, y) {
 }
 map3.svg.addEventListener("pointerdown", (event) => {
   const target = event.target;
+  pressed = null;
   if (event.button !== 0 || mac2 && event.ctrlKey || target.closest(".fold, .check, a, .callout, .note-badge")) return;
   event.preventDefault();
   finishRename();
@@ -70737,14 +70766,14 @@ map3.svg.addEventListener("pointerdown", (event) => {
     drag = { ...start, kind: "node", id: id2, home: rect ? { x: rect.x, y: rect.y } : void 0 };
     return;
   }
-  if (chosen) {
+  if (chosen && !event.shiftKey) {
     const marked = [...map3.marked];
     map3.selected = null;
     map3.select(null);
     map3.choose(chosen);
     map3.mark(marked);
-  } else if (!event.shiftKey) {
-    map3.mark([]);
+  } else {
+    if (!event.shiftKey) map3.mark([]);
     if (map3.chosen) map3.choose(null);
   }
   drag = { ...start, kind: event.shiftKey ? "marquee" : "pan", id: null };
@@ -70876,7 +70905,7 @@ map3.svg.addEventListener("pointercancel", () => {
   draw();
 });
 map3.svg.addEventListener("dblclick", (event) => {
-  if (!$("popover").hidden || linking || event.shiftKey || event.metaKey || event.ctrlKey) return;
+  if (!pressed || !$("popover").hidden || linking || event.shiftKey || event.metaKey || event.ctrlKey) return;
   if (pressed.node) {
     if (map3.selected) startRename(map3.selected);
   } else if (pressed.chosen) renameChosen();

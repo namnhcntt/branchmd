@@ -157,6 +157,20 @@ export function assemble({ body, floating, data, broken, eol }: Parts): string {
   return out
 }
 
+/**
+ * Assemble, then read the file back. Each part was checked on its own; a document ending in an
+ * unclosed fence or comment would still swallow the blocks written after it.
+ */
+function write(parts: Parts): string {
+  const text = assemble(parts)
+  const again = split(text)
+  const shape = (p: Parts) => JSON.stringify([p.body.trimEnd(), p.floating.trim(), p.broken.trim(), p.broken ? null : p.data])
+  if (shape(again) !== shape(parts)) {
+    throw refuse('The diagram cannot be written after this document; close any open code fence or comment at its end')
+  }
+  return text
+}
+
 export interface DiagramDoc {
   /** The document itself; its lines are those of the file until the first block of ours. */
   doc: Doc
@@ -239,7 +253,7 @@ export function edit(source: string, id: string, op: (part: string, id: string) 
     forget(parts.data, gone)
     release(parts, was)
   }
-  return { text: assemble(parts), id: global(side, result.id) }
+  return { text: write(parts), id: global(side, result.id) }
 }
 
 /** An operation on two nodes, which must be in the same part. */
@@ -254,6 +268,7 @@ export function merge(source: string, id: string, targetId: string): ops.EditRes
   const to = nodes.get(targetId)?.uid
   // The merged node keeps the target's id; what pointed at the source now points there.
   let text = source
+  const was = referenced(split(source).data)
   if (from && to && from !== to) {
     const parts = split(source)
     const swap = (value: string) => (value === from ? to : value)
@@ -262,9 +277,13 @@ export function merge(source: string, id: string, targetId: string): ops.EditRes
       g.branches = [...new Set(g.branches.map(swap))]
     }
     parts.data.links = parts.data.links.map((l) => ({ ...l, from: swap(l.from), to: swap(l.to) })).filter((l) => l.from !== l.to)
-    text = assemble(parts)
+    text = write(parts)
   }
-  return editPair(text, id, targetId, ops.merge)
+  const result = editPair(text, id, targetId, ops.merge)
+  const parts = split(result.text)
+  if (parts.broken) return result
+  release(parts, was)
+  return { text: write(parts), id: result.id }
 }
 
 export function mergeIntoParent(source: string, id: string): ops.EditResult {
@@ -286,7 +305,7 @@ function change(source: string, act: (parts: Parts, was: Set<string>) => string 
   const was = referenced(parts.data)
   const id = act(parts, was)
   release(parts, was)
-  return { text: assemble(parts), id }
+  return { text: write(parts), id }
 }
 
 const nextId = (prefix: string, used: Set<string>): string => {
@@ -382,6 +401,9 @@ export function removeFromGroup(source: string, id: string, ids: string[]): ops.
   const uids = new Set(ids.map((n) => nodes.get(n)?.uid))
   return change(source, (parts) => {
     const group = groupOf(parts, id)
+    if (![...group.members, ...group.branches].some((m) => uids.has(m))) {
+      throw refuse('Those nodes are not in the panel on their own; a node inside a grouped branch stays with it')
+    }
     group.members = group.members.filter((m) => !uids.has(m))
     group.branches = group.branches.filter((m) => !uids.has(m))
     if (!group.members.length && !group.branches.length) throw refuse('That would empty the panel; use Ungroup')
@@ -410,7 +432,7 @@ export function addFloating(source: string, x: number, y: number, label = 'New n
   parts.floating = `${before}- ${text} <!-- floating:${px},${py} -->${parts.eol}`
   const added = parse(parts.floating).root.children
   if (added.length !== count + 1) throw refuse('A standalone node cannot be added after what is in that block; edit it in the Markdown pane')
-  return { text: assemble(parts), id: FLOAT + added[count]!.id }
+  return { text: write(parts), id: FLOAT + added[count]!.id }
 }
 
 export function moveFloating(source: string, id: string, x: number, y: number): ops.EditResult {

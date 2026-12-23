@@ -136,6 +136,11 @@ try {
   await open(PLAIN)
   assert.equal(await text(), undefined, 'opening a file writes nothing')
 
+  // Escape straight after placing a node on a freshly opened file leaves nothing behind.
+  await doubleClick(...await emptySpot())
+  await key('Escape')
+  assert.equal(await text(), PLAIN)
+
   // Drag the connector from one node to another.
   await click(...await nodeAt('Inbox'))
   let handle = await box(`document.querySelector('.handle')`)
@@ -244,6 +249,20 @@ try {
   assert.match(await text(), /"color":"#1e90ff"/)
   await undoKey()
 
+  // Click one node, then add it to a panel and take it out again from the panel's menu.
+  await click(...await nodeAt('Publish'))
+  await rightClick(...await panelAt('Find'))
+  await menuItem('group-add')
+  assert.match(await text(), /"title":"Find","members":\["n\d","n\d","n\d"\]/)
+  await click(...await nodeAt('Publish'))
+  await rightClick(...await panelAt('Find'))
+  await menuItem('group-remove')
+  assert.match(await text(), /"title":"Find","members":\["n\d","n\d"\]/)
+  assert.doesNotMatch(await text(), /Publish <!--/)
+  await undoKey()
+  await undoKey()
+  assert.equal(await text(), baseline)
+
   // Ctrl/Cmd+L from a node.
   await click(...await nodeAt('Export'))
   await key('l', 4, 'KeyL', 76)
@@ -256,6 +275,13 @@ try {
   const b = await box(NODE('Search'))
   await dragTo([Math.min(a.x, b.x) - 8, a.y - 6], [Math.max(a.x + a.w, b.x + b.w) - 2, b.y + b.h - 2], { modifiers: 8 })
   assert.ok(await count('.node.marked') >= 2, 'marquee')
+  // Delete removes what the marquee picked, all in one step.
+  await key('Delete')
+  assert.doesNotMatch(await text(), /^- (Tags|Search)\b/m)
+  assert.match(await text(), /^- Export$/m)
+  await undoKey()
+  assert.equal(await text(), baseline)
+  await dragTo([Math.min(a.x, b.x) - 8, a.y - 6], [Math.max(a.x + a.w, b.x + b.w) - 2, b.y + b.h - 2], { modifiers: 8 })
   await key('Escape')
   assert.equal(await count('.node.marked'), 0)
 

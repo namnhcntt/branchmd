@@ -15304,7 +15304,7 @@ function decodeTrieDict(input, resultLength, atomCount, dict1AtomCount, ngramCou
   readNgramReferences(ngramCount - dictSize + dict1AtomCount, dictSize + dict2AtomCount);
   readNgramReferences(dictSize - dict1AtomCount, dict1AtomCount);
   const pool = new Uint16Array(poolSize);
-  let write = 0;
+  let write2 = 0;
   for (let index = 0; index < ngramIndex; index++) {
     for (let half = 0; half < 2; half++) {
       const source = references[index * 2 + half];
@@ -15313,9 +15313,9 @@ function decodeTrieDict(input, resultLength, atomCount, dict1AtomCount, ngramCou
         let read = start[source];
         const readEnd = read + length[source];
         while (read < readEnd)
-          pool[write++] = pool[read++];
+          pool[write2++] = pool[read++];
       } else {
-        pool[write++] = value;
+        pool[write2++] = value;
       }
     }
   }
@@ -28193,6 +28193,15 @@ function assemble({ body, floating, data, broken, eol }) {
   if (written) add(written);
   return out;
 }
+function write(parts) {
+  const text2 = assemble(parts);
+  const again = split(text2);
+  const shape = (p) => JSON.stringify([p.body.trimEnd(), p.floating.trim(), p.broken.trim(), p.broken ? null : p.data]);
+  if (shape(again) !== shape(parts)) {
+    throw refuse("The diagram cannot be written after this document; close any open code fence or comment at its end");
+  }
+  return text2;
+}
 function readDiagram(source) {
   const parts = split(source);
   const doc = parse(parts.body);
@@ -28248,7 +28257,7 @@ function edit(source, id, op) {
     forget(parts.data, gone);
     release(parts, was);
   }
-  return { text: assemble(parts), id: global(side, result.id) };
+  return { text: write(parts), id: global(side, result.id) };
 }
 function editPair(source, id, targetId, op) {
   if (sideOf(id) !== sideOf(targetId)) throw refuse("Standalone nodes and the main map cannot be moved into each other yet");
@@ -28259,17 +28268,22 @@ function merge3(source, id, targetId) {
   const from = nodes.get(id)?.uid;
   const to = nodes.get(targetId)?.uid;
   let text2 = source;
+  const was = referenced(split(source).data);
   if (from && to && from !== to) {
-    const parts = split(source);
+    const parts2 = split(source);
     const swap = (value) => value === from ? to : value;
-    for (const g of parts.data.groups) {
+    for (const g of parts2.data.groups) {
       g.members = [...new Set(g.members.map(swap))];
       g.branches = [...new Set(g.branches.map(swap))];
     }
-    parts.data.links = parts.data.links.map((l) => ({ ...l, from: swap(l.from), to: swap(l.to) })).filter((l) => l.from !== l.to);
-    text2 = assemble(parts);
+    parts2.data.links = parts2.data.links.map((l) => ({ ...l, from: swap(l.from), to: swap(l.to) })).filter((l) => l.from !== l.to);
+    text2 = write(parts2);
   }
-  return editPair(text2, id, targetId, merge2);
+  const result = editPair(text2, id, targetId, merge2);
+  const parts = split(result.text);
+  if (parts.broken) return result;
+  release(parts, was);
+  return { text: write(parts), id: result.id };
 }
 function mergeIntoParent2(source, id) {
   const parent = readDiagram(source).nodes.get(id)?.parent;
@@ -28288,7 +28302,7 @@ function change(source, act) {
   const was = referenced(parts.data);
   const id = act(parts, was);
   release(parts, was);
-  return { text: assemble(parts), id };
+  return { text: write(parts), id };
 }
 var nextId = (prefix, used) => {
   let n = 1;
@@ -28370,6 +28384,9 @@ function removeFromGroup(source, id, ids) {
   const uids = new Set(ids.map((n) => nodes.get(n)?.uid));
   return change(source, (parts) => {
     const group = groupOf(parts, id);
+    if (![...group.members, ...group.branches].some((m) => uids.has(m))) {
+      throw refuse("Those nodes are not in the panel on their own; a node inside a grouped branch stays with it");
+    }
     group.members = group.members.filter((m) => !uids.has(m));
     group.branches = group.branches.filter((m) => !uids.has(m));
     if (!group.members.length && !group.branches.length) throw refuse("That would empty the panel; use Ungroup");
@@ -28394,7 +28411,7 @@ function addFloating(source, x, y, label = "New node") {
   parts.floating = `${before}- ${text2} <!-- floating:${px},${py} -->${parts.eol}`;
   const added = parse(parts.floating).root.children;
   if (added.length !== count + 1) throw refuse("A standalone node cannot be added after what is in that block; edit it in the Markdown pane");
-  return { text: assemble(parts), id: FLOAT + added[count].id };
+  return { text: write(parts), id: FLOAT + added[count].id };
 }
 function moveFloating(source, id, x, y) {
   if (!isFloatingRoot(id)) throw refuse("Only standalone nodes are placed freely");

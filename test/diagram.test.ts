@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  EditRefused, diagram as d, move, parse, rename, remove, setColor, setFlag, setNote, merge, addChild, indentNode
+  EditRefused, diagram as d, layoutAll, panelSpace, shapes, PANEL_PAD, type ViewNode, move, parse, rename, remove, setColor, setFlag, setNote, merge, addChild, indentNode
 } from '../editor/core.js'
 
 const PLAIN = '---\ntitle: T\n---\n\n# Root\n\n## Plan\n\n- alpha\n- beta <!-- color:#e6194b -->\n  - kid\n\n## Ship\n\n- gamma\n'
@@ -150,4 +150,62 @@ test('an unreadable diagram block is preserved and not rewritten', () => {
   assert.ok(d.readDiagram(broken).broken)
   assert.throws(() => d.addLink(broken, { node: '0.0' }, { node: '0.1' }), EditRefused)
   assert.equal(d.edit(broken, '0.0', (s, i) => rename(s, i, 'z')).text, broken.replace('- a', '- z'))
+})
+
+test('a document that would swallow the blocks refuses them', () => {
+  for (const open of ['- a\n- b\n\n```\ncode\n', '- a\n- b\n\n<!-- never closed\n']) {
+    assert.throws(() => d.addLink(open, { node: '0.0' }, { node: '0.1' }), EditRefused)
+    assert.throws(() => d.addGroup(open, ['0.0']), EditRefused)
+    assert.throws(() => d.addFloating(open, 0, 0), EditRefused)
+  }
+})
+
+test('merging two nodes linked only to each other leaves no id behind', () => {
+  const linked = d.addLink('- a\n- b\n', { node: '0.0' }, { node: '0.1' }).text
+  assert.equal(d.merge(linked, '0.1', '0.0').text, '- a — b\n')
+})
+
+test('removing a node that is only in a panel through its branch is refused', () => {
+  const out = d.addGroup(PLAIN, [id(PLAIN, 'beta')], true).text
+  assert.throws(() => d.removeFromGroup(out, 'g1', [id(out, 'kid')]), EditRefused)
+})
+
+const view = (name: string, children: ViewNode[] = [], folded = false): ViewNode => ({
+  id: name, key: name, html: '', type: 'item', color: '', checked: null, folded, children, w: 80, h: 24
+})
+const tree = (folded = false) => view('0', [
+  view('0.0', [view('0.0.0'), view('0.0.1')], folded), view('0.1'), view('0.2')
+])
+const ids = { a: '0.0.0', b: '0.0.1', c: '0.1', d: '0.2' }
+const panel = (name: string, members: string[]) => ({ id: name, title: '', members, branches: [], color: '' })
+const link = (name: string, from: string, to: string) => ({ id: name, from, to, label: 'x', dir: 'forward' as const, dashed: false, color: '' })
+const draw = (root: ViewNode, groups: any[], links: any[] = []) => {
+  const placed = layoutAll(root, [], 'right', panelSpace(groups, ids))
+  return { placed, ...shapes(placed, ids, groups, links) }
+}
+
+test('a panel holds its members with room around them, and follows them', () => {
+  const open = draw(tree(), [panel('g1', ['a', 'c'])])
+  const { rect } = open.panels[0]!
+  for (const name of ['0.0.0', '0.1']) {
+    const item = open.placed.find((p) => p.node.id === name)!
+    assert.ok(rect.x <= item.x - PANEL_PAD && rect.y <= item.y - PANEL_PAD && rect.x + rect.w >= item.x + item.node.w + PANEL_PAD && rect.y + rect.h >= item.y + item.node.h + PANEL_PAD)
+  }
+  const moved = shapes(open.placed, ids, [panel('g1', ['a', 'c'])], [], (p) => (p.node.id === '0.1' ? { x: p.x + 300, y: p.y } : p))
+  assert.ok(moved.panels[0]!.rect.w > rect.w)
+  assert.notDeepEqual(draw(tree(true), [panel('g1', ['a', 'c'])]).panels[0]!.rect, rect)
+})
+
+test('panels beside each other do not overlap', () => {
+  const { panels } = draw(tree(), [panel('g1', ['c']), panel('g2', ['d'])])
+  const [one, two] = panels.map((p) => p.rect).sort((x, y) => x.y - y.y)
+  assert.ok(one!.y + one!.h <= two!.y)
+})
+
+test('parallel links part ways, and a link folded into one node is hidden', () => {
+  const { curves } = draw(tree(), [], [link('r1', 'c', 'd'), link('r2', 'c', 'd'), link('r3', 'd', 'c')])
+  assert.equal(new Set(curves.map((c) => c.d)).size, 3)
+  assert.equal(new Set(curves.map((c) => c.mid.join())).size, 3)
+  assert.equal(draw(tree(true), [], [link('r1', 'a', 'b')]).curves.length, 0)
+  assert.equal(draw(tree(true), [], [link('r1', 'a', 'c')]).curves.length, 1)
 })
