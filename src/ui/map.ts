@@ -36,6 +36,11 @@ export type Target = { node: string } | { group: string }
 /** A selected panel or relationship. */
 export interface Chosen { kind: 'group' | 'link'; id: string }
 
+export const MIN_ZOOM = 0.15
+export const MAX_ZOOM = 3.5
+/** A wheel step this large is a mouse notch, not a trackpad pinch. */
+const NOTCH = 50
+
 const PILL_FONT = '12px system-ui, sans-serif'
 let ruler: CanvasRenderingContext2D | null = null
 const textWidth = (text: string) => {
@@ -83,6 +88,12 @@ export class MindMap {
   private activeMatch: string | null = null
   private container: HTMLElement
   onFold: (node: ViewNode) => void = () => {}
+  /** Room kept free at the top when fitting or revealing, for a toolbar drawn over the map. */
+  topInset = 0
+  /** The pending repaint of a pan or zoom gesture. */
+  private painting = 0
+  private settling = 0
+  private area: DOMRect | null = null
 
   constructor(container: HTMLElement) {
     this.container = container
@@ -91,9 +102,12 @@ export class MindMap {
     container.append(this.svg, this.measure)
     this.svg.addEventListener('wheel', (event) => {
       event.preventDefault()
-      if (event.ctrlKey || event.metaKey) this.zoom(Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY)
-      else this.pan(-event.deltaX, -event.deltaY)
+      if (!event.ctrlKey && !event.metaKey) return this.pan(-event.deltaX, -event.deltaY)
+      // A trackpad pinch is followed exactly; a mouse notch is one gentle, eased step.
+      if (Math.abs(event.deltaY) >= NOTCH) this.zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2, event.clientX, event.clientY, true)
+      else this.zoom(Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY)
     }, { passive: false })
+    new ResizeObserver(() => (this.area = null)).observe(container)
   }
 
   private size(root: ViewNode, maxWidth: number): void {
@@ -380,6 +394,7 @@ export class MindMap {
   settle(): void {
     this.nodeMotion.finish()
     this.viewMotion.finish()
+    if (this.painting) this.paintNow()
   }
 
   private apply(): void {
@@ -388,6 +403,8 @@ export class MindMap {
 
   private moveView(next: { x: number; y: number; k: number }, smooth: boolean): void {
     this.view = next
+    cancelAnimationFrame(this.painting)
+    this.painting = 0
     const from = { ...this.shown }
     const paint = (p: number) => {
       this.shown = {
@@ -402,19 +419,74 @@ export class MindMap {
     else paint(1)
   }
 
-  /** Dragging and scrolling follow the pointer with no delay. */
-  pan(dx: number, dy: number): void {
-    this.moveView({ x: this.view.x + dx, y: this.view.y + dy, k: this.view.k }, false)
+  /** Stop a glide where it is, so that a hand on the map starts from what is on screen. */
+  hold(): void {
+    if (!this.viewMotion.running) return
+    this.viewMotion.cancel()
+    this.view = { ...this.shown }
   }
 
-  zoom(factor: number, clientX?: number, clientY?: number): void {
-    const box = this.svg.getBoundingClientRect()
+  /** Follow a gesture: only the transform changes, at most once per frame. */
+  private follow(next: { x: number; y: number; k: number }): void {
+    this.view = next
+    // CSS transitions would lag behind a moving map.
+    if (!this.settling) this.svg.classList.add('moving')
+    clearTimeout(this.settling)
+    this.settling = window.setTimeout(() => {
+      this.settling = 0
+      this.svg.classList.remove('moving')
+    }, 160)
+    // A hidden page gets no animation frames.
+    if (document.visibilityState !== 'visible') return this.paintNow()
+    this.painting ||= requestAnimationFrame(() => this.paintNow())
+  }
+
+  private paintNow(): void {
+    cancelAnimationFrame(this.painting)
+    this.painting = 0
+    this.shown = { ...this.view }
+    this.apply()
+  }
+
+  /** The map's place in the window, read once per gesture: reading it after a repaint forces a layout. */
+  private bounds(): DOMRect {
+    if (!this.area || !this.settling) this.area = this.svg.getBoundingClientRect()
+    return this.area
+  }
+
+  /** `view` scaled by `factor` around a point of the map's box. */
+  private scaled(factor: number, cx: number, cy: number): { x: number; y: number; k: number } {
+    const { x, y, k: old } = this.view
+    // A very large map may have been fitted below the minimum: zooming out must not jump in.
+    const k = Math.min(Math.max(MAX_ZOOM, old), Math.max(Math.min(MIN_ZOOM, old), old * factor))
+    return { x: cx - ((cx - x) / old) * k, y: cy - ((cy - y) / old) * k, k }
+  }
+
+  /** Dragging and scrolling follow the pointer with no delay. */
+  pan(dx: number, dy: number): void {
+    this.hold()
+    this.follow({ x: this.view.x + dx, y: this.view.y + dy, k: this.view.k })
+  }
+
+  /** Buttons, keys (no point) and mouse notches (`smooth`) glide; a pinch is immediate. */
+  zoom(factor: number, clientX?: number, clientY?: number, smooth = clientX === undefined): void {
+    const box = this.bounds()
     const cx = clientX === undefined ? box.width / 2 : clientX - box.left
     const cy = clientY === undefined ? box.height / 2 : clientY - box.top
-    const k = Math.min(4, Math.max(0.1, this.view.k * factor))
-    const next = { x: cx - ((cx - this.view.x) / this.view.k) * k, y: cy - ((cy - this.view.y) / this.view.k) * k, k }
-    // Buttons and keys glide; a wheel or pinch carries its pointer position and is immediate.
-    this.moveView(next, clientX === undefined)
+    if (!smooth) {
+      this.hold()
+      return this.follow(this.scaled(factor, cx, cy))
+    }
+    this.moveView(this.scaled(factor, cx, cy), true)
+  }
+
+  /** Two fingers: scale by how far they spread, around their midpoint, and move with it. */
+  pinch(factor: number, clientX: number, clientY: number, dx: number, dy: number): void {
+    this.hold()
+    const box = this.bounds()
+    // Anchor where the midpoint was, then carry it to where it is now.
+    const next = this.scaled(factor, clientX - dx - box.left, clientY - dy - box.top)
+    this.follow({ x: next.x + dx, y: next.y + dy, k: next.k })
   }
 
   /** Returns false while the map has no size to fit into. */
@@ -422,8 +494,9 @@ export class MindMap {
     const box = this.container.getBoundingClientRect()
     if (!box.width || !box.height || !this.placed.length) return false
     const b = this.extent()
-    const k = Math.min(1.4, (box.width - 24) / b.width, (box.height - 24) / b.height)
-    this.moveView({ k, x: box.width / 2 - (b.x + b.width / 2) * k, y: box.height / 2 - (b.y + b.height / 2) * k }, smooth)
+    const height = box.height - this.topInset
+    const k = Math.min(1.4, (box.width - 24) / b.width, (height - 24) / b.height)
+    this.moveView({ k, x: box.width / 2 - (b.x + b.width / 2) * k, y: this.topInset + height / 2 - (b.y + b.height / 2) * k }, smooth)
     return true
   }
 
@@ -455,7 +528,7 @@ export class MindMap {
     const box = this.container.getBoundingClientRect()
     if (!item || !box.width) return
     const { k } = this.view
-    this.moveView({ k, x: box.width / 2 - (item.x + item.node.w / 2) * k, y: box.height / 2 - (item.y + item.node.h / 2) * k }, true)
+    this.moveView({ k, x: box.width / 2 - (item.x + item.node.w / 2) * k, y: (box.height + this.topInset) / 2 - (item.y + item.node.h / 2) * k }, true)
   }
 
   /** Centre a node if it is off screen. */
@@ -466,8 +539,8 @@ export class MindMap {
     const { x, y, k } = this.view
     const left = item.x * k + x
     const top = item.y * k + y
-    if (left < 0 || top < 0 || left + item.node.w * k > box.width || top + item.node.h * k > box.height) {
-      this.moveView({ k, x: box.width / 2 - (item.x + item.node.w / 2) * k, y: box.height / 2 - (item.y + item.node.h / 2) * k }, true)
+    if (left < 0 || top < this.topInset || left + item.node.w * k > box.width || top + item.node.h * k > box.height) {
+      this.moveView({ k, x: box.width / 2 - (item.x + item.node.w / 2) * k, y: (box.height + this.topInset) / 2 - (item.y + item.node.h / 2) * k }, true)
     }
   }
 }

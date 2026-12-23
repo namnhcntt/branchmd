@@ -65,6 +65,7 @@ foreignObject .content { display: block; width: 100%; max-width: none; }
 .fold:hover { r: 7px; }
 .ghost { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .hit, .fold { transition: none; } }
+.mindmap.moving .hit, .mindmap.moving .fold { transition: none; }
 .node.match .hit { fill: color-mix(in srgb, #f59e0b 28%, var(--map-node-bg, transparent)); }
 .node.match-active .hit { stroke: #f59e0b; stroke-width: 3px; }
 .node.root.match .hit { fill: var(--map-root-bg, color-mix(in srgb, #f59e0b 28%, var(--orca-card, #fff))); stroke: #f59e0b; stroke-width: 3px; }

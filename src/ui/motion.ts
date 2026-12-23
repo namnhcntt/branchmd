@@ -42,6 +42,10 @@ export class Tween {
     this.timer = window.setTimeout(() => this.finish(), DURATION + 80)
   }
 
+  get running(): boolean {
+    return !!this.end
+  }
+
   /** Stop where it is. */
   cancel(): void {
     cancelAnimationFrame(this.frame)
