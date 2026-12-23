@@ -1,5 +1,6 @@
 import { blockMd } from './md.ts'
-import { COLOR_COMMENT, BRANCH_COLORS, THEMES, colorComment } from './themes.ts'
+import { BRANCH_COLORS, THEMES } from './themes.ts'
+import { META_ANYWHERE, META_AT_END, metaComment, type Meta } from './meta.ts'
 import { parse as parseYaml } from 'yaml'
 import { FLAGS, PRIORITIES, ICONS, joinLabel, splitLabel, type Label } from './markers.ts'
 import { CALLOUT_TYPES, ITEM_PREFIX, chomp, columns, isBlank, leading, noteText, parse, type CalloutType, type Doc, type MapNode, type NodeType } from './parse.ts'
@@ -22,6 +23,8 @@ interface Shape {
   text: string
   checked: boolean | null
   color: string | null
+  uid: string | null
+  pos: string
   children: Shape[]
   mark?: boolean
 }
@@ -36,13 +39,15 @@ function shapeOf(node: MapNode, marked?: MapNode): Shape {
       : node.text.trim(),
     checked: node.checked,
     color: node.color,
+    uid: node.uid,
+    pos: node.pos?.join() ?? '',
     mark: node === marked,
     children: node.children.map((c) => shapeOf(c, marked))
   }
 }
 
 const bare = (shape: Shape): unknown => [
-  shape.type, shape.level, shape.text, shape.checked, shape.color, shape.children.map(bare)
+  shape.type, shape.level, shape.text, shape.checked, shape.color, shape.uid, shape.pos, shape.children.map(bare)
 ]
 
 function findMarked(shape: Shape, id = '0'): string | null {
@@ -101,6 +106,8 @@ export function rename(source: string, id: string, label: string): EditResult {
   const doc = parse(source)
   const node = get(doc, id)
   let text = cleanLabel(label)
+  // A comment alone on a marker line reads as an HTML block, and the id would be lost.
+  if (!text && (node.uid || node.pos)) throw new EditRefused('A standalone or linked node needs a title')
   const lines = [...doc.lines]
   const first = lines[node.textStart]!
   const ending = first.slice(chomp(first).length)
@@ -110,11 +117,11 @@ export function rename(source: string, id: string, label: string): EditResult {
       // After `## ` everything is literal, so "1. Intro" needs no escaping.
       text = oneLine(label)
       const bom = first.startsWith('\uFEFF') ? '\uFEFF' : ''
-      lines[node.start] = `${bom}${atx[1]} ${text}${text ? colorComment(node.color) : ''}${atx[4] ?? ''}${ending}`
+      lines[node.start] = `${bom}${atx[1]} ${text}${text ? metaComment(node) : ''}${atx[4] ?? ''}${ending}`
     } else {
       if (!text) throw new EditRefused('A heading underlined with === or --- needs a title')
       // Setext: keep the underline, which is the last line.
-      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text + colorComment(node.color) + ending)
+      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text + metaComment(node) + ending)
     }
   } else if (node.type === 'item') {
     const onMarkerLine = node.textStart === node.start
@@ -122,12 +129,12 @@ export function rename(source: string, id: string, label: string): EditResult {
       ? ITEM_PREFIX.exec(chomp(first))![0].replace(/([-*+.)\]])$/, '$1 ')
       : leading(first)
     // A quote, comment or `#` after the marker is not part of the label and would be overwritten.
-    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, '') : chomp(first)).replace(COLOR_COMMENT, '')
+    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, '') : chomp(first)).replace(META_AT_END, '')
     if (!node.text.startsWith(written.trim())) {
       throw new EditRefused('Edit this item in the Markdown pane')
     }
     const count = node.text ? node.textEnd - node.textStart : 1
-    lines.splice(node.textStart, count, prefix + text + (text ? colorComment(node.color) : '') + ending)
+    lines.splice(node.textStart, count, prefix + text + (text ? metaComment(node) : '') + ending)
   } else {
     throw new EditRefused('Edit code, tables and math in the Markdown pane')
   }
@@ -213,7 +220,7 @@ function contentSlot(doc: Doc, parent: MapNode): { index: number; line: number }
 }
 
 const blank = (type: NodeType, level: number, text: string): Shape => ({
-  type, level, text, checked: null, color: null, children: [], mark: true
+  type, level, text, checked: null, color: null, uid: null, pos: '', children: [], mark: true
 })
 
 function insert(doc: Doc, parent: MapNode, after: MapNode | null, label: string): EditResult {
@@ -309,7 +316,7 @@ function relevel(block: string[], node: MapNode, delta: number): string[] {
     } else {
       // Setext becomes ATX; later lines are edited first, so earlier offsets stay valid.
       const end = heading.textEnd - node.start
-      out.splice(at, end - at, `${'#'.repeat(level)} ${heading.text}${colorComment(heading.color)}${/\r?\n$/.exec(out[end - 1]!)?.[0] ?? ''}`)
+      out.splice(at, end - at, `${'#'.repeat(level)} ${heading.text}${metaComment(heading)}${/\r?\n$/.exec(out[end - 1]!)?.[0] ?? ''}`)
     }
   }
   const later = (heading: MapNode) => [...heading.children].reverse().forEach((c) => {
@@ -437,7 +444,7 @@ function labelColumn(doc: Doc, node: MapNode): number {
   const prefix = ITEM_PREFIX.exec(line.replace(/^\uFEFF/, ''))![0]
   const column = prefix.length + (line.startsWith('\uFEFF') ? 1 : 0)
   // A quote, comment or `#` after the marker is not part of the label and would be overwritten.
-  if (!node.text.startsWith(line.slice(column).replace(COLOR_COMMENT, '').trim())) throw new EditRefused('Edit this item in the Markdown pane')
+  if (!node.text.startsWith(line.slice(column).replace(META_AT_END, '').trim())) throw new EditRefused('Edit this item in the Markdown pane')
   return column
 }
 
@@ -601,7 +608,7 @@ function contents(source: string): string[] {
     if (token.type === 'blockquote_open') quoted++
     if (token.type === 'blockquote_close') quoted--
     if (!['inline', 'html_block', 'fence', 'code_block', 'math_block', 'hr'].includes(token.type)) continue
-    const text = token.content.replace(new RegExp(COLOR_COMMENT.source, 'g'), '').replace(/^\[[ xX]\]([ \t\r\n]+|$)/, '').split('\n').map((l) => l.trim()).join(' ').trim()
+    const text = token.content.replace(META_ANYWHERE, '').replace(/^\[[ xX]\]([ \t\r\n]+|$)/, '').split('\n').map((l) => l.trim()).join(' ').trim()
     if (text || token.type !== 'inline') out.push(`${quoted} ${token.type === 'inline' ? '' : token.type} ${text}`)
   }
   return out
@@ -685,9 +692,10 @@ export function merge(source: string, id: string, targetId: string): EditResult 
   const box = found.type === 'item' && found.checked === null && node.checked !== null && found.textStart === found.start
   const closing = atx ? /[ \t]+#+[ \t]*$/.exec(body)?.[0] ?? '' : ''
   const color = text ? target.color ?? node.color : null
+  const uid = text ? target.uid ?? node.uid : null
   const count = found.type === 'heading' ? (atx ? 1 : found.textEnd - found.textStart - 1) : Math.max(1, found.textEnd - found.textStart)
   lines.splice(found.textStart, count,
-    prefix + (box ? `[${node.checked ? 'x' : ' '}] ` : '') + text + colorComment(color) + closing + first.slice(body.length))
+    prefix + (box ? `[${node.checked ? 'x' : ' '}] ` : '') + text + metaComment({ color, uid, pos: target.pos }) + closing + first.slice(body.length))
 
   const expected = shapeOf(doc.root, target)
   const to = shapeAt(expected, targetId)
@@ -704,6 +712,7 @@ export function merge(source: string, id: string, targetId: string): EditResult 
   to.children = [...mine, ...theirs, ...mySubs, ...theirSubs]
   to.text = text
   to.color = color
+  to.uid = uid
   if (box) to.checked = node.checked
 
   const result = verify(doc, lines, expected)
@@ -732,13 +741,13 @@ export function mergeWithPrevious(source: string, id: string): EditResult {
   return merge(source, id, previous.id)
 }
 
-/** Give a node's branch its own colour, or with null go back to the theme's. */
-export function setColor(source: string, id: string, color: string | null): EditResult {
-  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused('Unknown colour')
+/** Rewrite the comments after a node's label, keeping the ones `patch` does not name. */
+export function setMeta(source: string, id: string, patch: Partial<Meta>): EditResult {
   const doc = parse(source)
   const node = get(doc, id)
-  if (!isContainer(node) || !node.text) throw new EditRefused('Colour headings and list items that have a title')
+  if (!isContainer(node) || !node.text) throw new EditRefused('Only headings and list items with a title can carry that')
   labelColumn(doc, node)
+  const meta: Meta = { color: node.color, uid: node.uid, pos: node.pos, ...patch }
   const atx = node.type === 'heading' && isAtx(doc.lines[node.textStart]!)
   // The last line of the label: a setext heading ends with its underline.
   const at = atx ? node.textStart : node.textEnd - (node.type === 'heading' ? 2 : 1)
@@ -746,12 +755,20 @@ export function setColor(source: string, id: string, color: string | null): Edit
   const body = chomp(lines[at]!)
   const tail = atx ? /([ \t]+#+)?[ \t]*$/ : /[ \t]*$/
   const end = tail.exec(body)![0]
-  const label = body.slice(0, body.length - end.length)
-    .replace(new RegExp(`${COLOR_COMMENT.source}$`), '')
-  lines[at] = label + colorComment(color) + end + lines[at]!.slice(body.length)
+  const label = body.slice(0, body.length - end.length).replace(META_AT_END, '')
+  lines[at] = label + metaComment(meta) + end + lines[at]!.slice(body.length)
   const expected = shapeOf(doc.root, node)
-  shapeAt(expected, id).color = color
+  const shape = shapeAt(expected, id)
+  shape.color = meta.color
+  shape.uid = meta.uid
+  shape.pos = meta.pos?.join() ?? ''
   return verify(doc, lines, expected)
+}
+
+/** Give a node's branch its own colour, or with null go back to the theme's. */
+export function setColor(source: string, id: string, color: string | null): EditResult {
+  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused('Unknown colour')
+  return setMeta(source, id, { color })
 }
 
 /** Equal YAML data, whatever the key order. */

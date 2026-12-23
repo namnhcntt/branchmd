@@ -15170,7 +15170,7 @@ var require_core = __commonJS({
     var PHRASAL_WORDS_MODE = {
       begin: /\b(a|an|the|are|I'm|isn't|don't|doesn't|won't|but|just|should|pretty|simply|enough|gonna|going|wtf|so|such|will|you|your|they|like|more)\b/
     };
-    var COMMENT = function(begin, end, modeOptions = {}) {
+    var COMMENT2 = function(begin, end, modeOptions = {}) {
       const mode2 = inherit$1(
         {
           scope: "comment",
@@ -15238,9 +15238,9 @@ var require_core = __commonJS({
       );
       return mode2;
     };
-    var C_LINE_COMMENT_MODE = COMMENT("//", "$");
-    var C_BLOCK_COMMENT_MODE = COMMENT("/\\*", "\\*/");
-    var HASH_COMMENT_MODE = COMMENT("#", "$");
+    var C_LINE_COMMENT_MODE = COMMENT2("//", "$");
+    var C_BLOCK_COMMENT_MODE = COMMENT2("/\\*", "\\*/");
+    var HASH_COMMENT_MODE = COMMENT2("#", "$");
     var NUMBER_MODE = {
       scope: "number",
       begin: NUMBER_RE,
@@ -15306,7 +15306,7 @@ var require_core = __commonJS({
       BACKSLASH_ESCAPE,
       BINARY_NUMBER_MODE,
       BINARY_NUMBER_RE,
-      COMMENT,
+      COMMENT: COMMENT2,
       C_BLOCK_COMMENT_MODE,
       C_LINE_COMMENT_MODE,
       C_NUMBER_MODE,
@@ -16630,7 +16630,7 @@ var require_bash = __commonJS({
         }
         response.ignoreMatch();
       }
-      const COMMENT = hljs.inherit(
+      const COMMENT2 = hljs.inherit(
         hljs.COMMENT(/#/, /$/),
         { "on:begin": COMMENT_BOUNDARY_CALLBACK }
       );
@@ -16974,7 +16974,7 @@ var require_bash = __commonJS({
           // to catch unknown shells but still highlight the shebang
           FUNCTION,
           ARITHMETIC,
-          COMMENT,
+          COMMENT2,
           BASH_ARGUMENTS,
           HERE_DOC,
           PATH_MODE,
@@ -21417,7 +21417,7 @@ var require_javascript = __commonJS({
           ]
         }
       );
-      const COMMENT = {
+      const COMMENT2 = {
         className: "comment",
         variants: [
           JSDOC_COMMENT,
@@ -21448,7 +21448,7 @@ var require_javascript = __commonJS({
         keywords: KEYWORDS$1,
         contains: [
           "self",
-          COMMENT,
+          COMMENT2,
           { match: /\+\+|--/, skip: true },
           // a slash after a postfix operator is division
           {
@@ -21456,11 +21456,11 @@ var require_javascript = __commonJS({
             begin: regex.concat(VALUE_START_RE, /(?=\/)/),
             end: /(?=\S)/,
             keywords: "return throw case",
-            contains: [COMMENT, hljs.inherit(hljs.REGEXP_MODE, { endsParent: true })]
+            contains: [COMMENT2, hljs.inherit(hljs.REGEXP_MODE, { endsParent: true })]
           }
         ].concat(SUBST_INTERNALS)
       });
-      const SUBST_AND_COMMENTS = [].concat(COMMENT, SUBST.contains);
+      const SUBST_AND_COMMENTS = [].concat(COMMENT2, SUBST.contains);
       const PARAMS_CONTAINS = SUBST_AND_COMMENTS.concat([
         // eat recursive parens in sub expressions
         {
@@ -21666,7 +21666,7 @@ var require_javascript = __commonJS({
           CSS_TEMPLATE,
           GRAPHQL_TEMPLATE,
           TEMPLATE_STRING,
-          COMMENT,
+          COMMENT2,
           // Skip numbers when they are part of a variable name
           { match: /\$\d+/ },
           NUMBER2,
@@ -21683,7 +21683,7 @@ var require_javascript = __commonJS({
             keywords: "return throw case",
             relevance: 0,
             contains: [
-              COMMENT,
+              COMMENT2,
               hljs.REGEXP_MODE,
               {
                 className: "function",
@@ -29511,7 +29511,7 @@ var require_typescript = __commonJS({
           ]
         }
       );
-      const COMMENT = {
+      const COMMENT2 = {
         className: "comment",
         variants: [
           JSDOC_COMMENT,
@@ -29542,7 +29542,7 @@ var require_typescript = __commonJS({
         keywords: KEYWORDS$1,
         contains: [
           "self",
-          COMMENT,
+          COMMENT2,
           { match: /\+\+|--/, skip: true },
           // a slash after a postfix operator is division
           {
@@ -29550,11 +29550,11 @@ var require_typescript = __commonJS({
             begin: regex.concat(VALUE_START_RE, /(?=\/)/),
             end: /(?=\S)/,
             keywords: "return throw case",
-            contains: [COMMENT, hljs.inherit(hljs.REGEXP_MODE, { endsParent: true })]
+            contains: [COMMENT2, hljs.inherit(hljs.REGEXP_MODE, { endsParent: true })]
           }
         ].concat(SUBST_INTERNALS)
       });
-      const SUBST_AND_COMMENTS = [].concat(COMMENT, SUBST.contains);
+      const SUBST_AND_COMMENTS = [].concat(COMMENT2, SUBST.contains);
       const PARAMS_CONTAINS = SUBST_AND_COMMENTS.concat([
         // eat recursive parens in sub expressions
         {
@@ -29760,7 +29760,7 @@ var require_typescript = __commonJS({
           CSS_TEMPLATE,
           GRAPHQL_TEMPLATE,
           TEMPLATE_STRING,
-          COMMENT,
+          COMMENT2,
           // Skip numbers when they are part of a variable name
           { match: /\$\d+/ },
           NUMBER2,
@@ -29777,7 +29777,7 @@ var require_typescript = __commonJS({
             keywords: "return throw case",
             relevance: 0,
             contains: [
-              COMMENT,
+              COMMENT2,
               hljs.REGEXP_MODE,
               {
                 className: "function",
@@ -30125,7 +30125,7 @@ var require_vbnet = __commonJS({
           end: />/
         }
       ] });
-      const COMMENT = hljs.COMMENT(null, /$/, { variants: [
+      const COMMENT2 = hljs.COMMENT(null, /$/, { variants: [
         { begin: /'/ },
         {
           // TODO: Use multi-class for leading spaces
@@ -30138,7 +30138,7 @@ var require_vbnet = __commonJS({
         begin: /[\t ]*#(const|disable|else|elseif|enable|end|externalsource|if|region)\b/,
         end: /$/,
         keywords: { keyword: "const disable else elseif enable end externalsource if region then" },
-        contains: [COMMENT]
+        contains: [COMMENT2]
       };
       return {
         name: "Visual Basic .NET",
@@ -30165,7 +30165,7 @@ var require_vbnet = __commonJS({
           NUMBER2,
           LABEL,
           DOC_COMMENT,
-          COMMENT,
+          COMMENT2,
           DIRECTIVES
         ]
       };
@@ -60836,8 +60836,27 @@ var BRANCH_COLORS = [
   { color: "#7b4dff", name: "Violet" },
   { color: "#f032e6", name: "Magenta" }
 ];
-var COLOR_COMMENT = /[ \t]*<!--[ \t]*color:[ \t]*(#[0-9a-fA-F]{3,8})[ \t]*-->/;
-var colorComment = (color) => color ? ` <!-- color:${color} -->` : "";
+
+// src/core/meta.ts
+var TOKEN = "(?:color:[ \\t]*#[0-9a-fA-F]{3,8}|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)";
+var COMMENT = `[ \\t]*<!--[ \\t]*${TOKEN}(?:[ \\t]+${TOKEN})*[ \\t]*-->`;
+var META_AT_END = new RegExp(`(?:${COMMENT})+(?=[ \\t]*$)`);
+var META_ANYWHERE = new RegExp(COMMENT, "g");
+function splitMeta(text3) {
+  const found = META_AT_END.exec(text3);
+  const tail = found?.[0] ?? "";
+  const pos = /floating:[ \t]*(-?\d+),(-?\d+)/.exec(tail);
+  return {
+    text: found ? text3.slice(0, found.index).trimEnd() : text3,
+    color: /color:[ \t]*(#[0-9a-fA-F]{3,8})/.exec(tail)?.[1] ?? null,
+    uid: /id:[ \t]*([A-Za-z0-9_-]+)/.exec(tail)?.[1] ?? null,
+    pos: pos ? [Number(pos[1]), Number(pos[2])] : null
+  };
+}
+function metaComment({ color, uid, pos }) {
+  const own = [pos && `floating:${pos[0]},${pos[1]}`, uid && `id:${uid}`].filter(Boolean).join(" ");
+  return (color ? ` <!-- color:${color} -->` : "") + (own ? ` <!-- ${own} -->` : "");
+}
 
 // node_modules/yaml/browser/dist/nodes/identity.js
 var ALIAS = /* @__PURE__ */ Symbol.for("yaml.alias");
@@ -67197,6 +67216,8 @@ function makeNode(type, start, end, parent) {
     text: "",
     checked: null,
     color: null,
+    uid: null,
+    pos: null,
     notes: [],
     callouts: [],
     indent: 0,
@@ -67286,11 +67307,11 @@ function parse2(source) {
   const nodes = /* @__PURE__ */ new Map();
   const index = (node, id2) => {
     if (node.type === "heading" || node.type === "item") {
-      const color = new RegExp(`${COLOR_COMMENT.source}(?=[ \\t]*$)`).exec(node.text);
-      if (color) {
-        node.color = color[1];
-        node.text = node.text.slice(0, color.index).trimEnd();
-      }
+      const meta2 = splitMeta(node.text);
+      node.text = meta2.text;
+      node.color = meta2.color;
+      node.uid = meta2.uid;
+      node.pos = meta2.pos;
     }
     node.id = id2;
     nodes.set(id2, node);
@@ -67333,6 +67354,8 @@ function shapeOf(node, marked) {
     text: node.type === "code" || node.type === "table" || node.type === "math" ? node.text.split(/\r?\n|\r/).map((l) => l.trim()).join("\n").trim() : node.text.trim(),
     checked: node.checked,
     color: node.color,
+    uid: node.uid,
+    pos: node.pos?.join() ?? "",
     mark: node === marked,
     children: node.children.map((c) => shapeOf(c, marked))
   };
@@ -67343,6 +67366,8 @@ var bare2 = (shape) => [
   shape.text,
   shape.checked,
   shape.color,
+  shape.uid,
+  shape.pos,
   shape.children.map(bare2)
 ];
 function findMarked(shape, id2 = "0") {
@@ -67388,6 +67413,7 @@ function rename(source, id2, label) {
   const doc3 = parse2(source);
   const node = get(doc3, id2);
   let text3 = cleanLabel(label);
+  if (!text3 && (node.uid || node.pos)) throw new EditRefused("A standalone or linked node needs a title");
   const lines = [...doc3.lines];
   const first = lines[node.textStart];
   const ending = first.slice(chomp(first).length);
@@ -67396,20 +67422,20 @@ function rename(source, id2, label) {
     if (atx) {
       text3 = oneLine(label);
       const bom = first.startsWith("\uFEFF") ? "\uFEFF" : "";
-      lines[node.start] = `${bom}${atx[1]} ${text3}${text3 ? colorComment(node.color) : ""}${atx[4] ?? ""}${ending}`;
+      lines[node.start] = `${bom}${atx[1]} ${text3}${text3 ? metaComment(node) : ""}${atx[4] ?? ""}${ending}`;
     } else {
       if (!text3) throw new EditRefused("A heading underlined with === or --- needs a title");
-      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text3 + colorComment(node.color) + ending);
+      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text3 + metaComment(node) + ending);
     }
   } else if (node.type === "item") {
     const onMarkerLine = node.textStart === node.start;
     const prefix = onMarkerLine ? ITEM_PREFIX.exec(chomp(first))[0].replace(/([-*+.)\]])$/, "$1 ") : leading(first);
-    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, "") : chomp(first)).replace(COLOR_COMMENT, "");
+    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, "") : chomp(first)).replace(META_AT_END, "");
     if (!node.text.startsWith(written.trim())) {
       throw new EditRefused("Edit this item in the Markdown pane");
     }
     const count2 = node.text ? node.textEnd - node.textStart : 1;
-    lines.splice(node.textStart, count2, prefix + text3 + (text3 ? colorComment(node.color) : "") + ending);
+    lines.splice(node.textStart, count2, prefix + text3 + (text3 ? metaComment(node) : "") + ending);
   } else {
     throw new EditRefused("Edit code, tables and math in the Markdown pane");
   }
@@ -67487,6 +67513,8 @@ var blank = (type, level, text3) => ({
   text: text3,
   checked: null,
   color: null,
+  uid: null,
+  pos: "",
   children: [],
   mark: true
 });
@@ -67574,7 +67602,7 @@ function relevel(block2, node, delta) {
       out[at] = line.replace(/#{1,6}/, "#".repeat(level));
     } else {
       const end = heading3.textEnd - node.start;
-      out.splice(at, end - at, `${"#".repeat(level)} ${heading3.text}${colorComment(heading3.color)}${/\r?\n$/.exec(out[end - 1])?.[0] ?? ""}`);
+      out.splice(at, end - at, `${"#".repeat(level)} ${heading3.text}${metaComment(heading3)}${/\r?\n$/.exec(out[end - 1])?.[0] ?? ""}`);
     }
   };
   const later = (heading3) => [...heading3.children].reverse().forEach((c) => {
@@ -67689,7 +67717,7 @@ function labelColumn(doc3, node) {
   if (node.textStart !== node.start) return leading(line).length;
   const prefix = ITEM_PREFIX.exec(line.replace(/^\uFEFF/, ""))[0];
   const column = prefix.length + (line.startsWith("\uFEFF") ? 1 : 0);
-  if (!node.text.startsWith(line.slice(column).replace(COLOR_COMMENT, "").trim())) throw new EditRefused("Edit this item in the Markdown pane");
+  if (!node.text.startsWith(line.slice(column).replace(META_AT_END, "").trim())) throw new EditRefused("Edit this item in the Markdown pane");
   return column;
 }
 function mark(source, id2, change) {
@@ -67840,7 +67868,7 @@ function contents(source) {
     if (token.type === "blockquote_open") quoted++;
     if (token.type === "blockquote_close") quoted--;
     if (!["inline", "html_block", "fence", "code_block", "math_block", "hr"].includes(token.type)) continue;
-    const text3 = token.content.replace(new RegExp(COLOR_COMMENT.source, "g"), "").replace(/^\[[ xX]\]([ \t\r\n]+|$)/, "").split("\n").map((l) => l.trim()).join(" ").trim();
+    const text3 = token.content.replace(META_ANYWHERE, "").replace(/^\[[ xX]\]([ \t\r\n]+|$)/, "").split("\n").map((l) => l.trim()).join(" ").trim();
     if (text3 || token.type !== "inline") out.push(`${quoted} ${token.type === "inline" ? "" : token.type} ${text3}`);
   }
   return out;
@@ -67910,11 +67938,12 @@ function merge2(source, id2, targetId) {
   const box = found.type === "item" && found.checked === null && node.checked !== null && found.textStart === found.start;
   const closing = atx ? /[ \t]+#+[ \t]*$/.exec(body)?.[0] ?? "" : "";
   const color = text3 ? target.color ?? node.color : null;
+  const uid = text3 ? target.uid ?? node.uid : null;
   const count2 = found.type === "heading" ? atx ? 1 : found.textEnd - found.textStart - 1 : Math.max(1, found.textEnd - found.textStart);
   lines.splice(
     found.textStart,
     count2,
-    prefix + (box ? `[${node.checked ? "x" : " "}] ` : "") + text3 + colorComment(color) + closing + first.slice(body.length)
+    prefix + (box ? `[${node.checked ? "x" : " "}] ` : "") + text3 + metaComment({ color, uid, pos: target.pos }) + closing + first.slice(body.length)
   );
   const expected = shapeOf(doc3.root, target);
   const to = shapeAt(expected, targetId);
@@ -67931,6 +67960,7 @@ function merge2(source, id2, targetId) {
   to.children = [...mine, ...theirs, ...mySubs, ...theirSubs];
   to.text = text3;
   to.color = color;
+  to.uid = uid;
   if (box) to.checked = node.checked;
   const result = verify(doc3, lines, expected);
   const wanted = contents(source);
@@ -67955,23 +67985,30 @@ function mergeWithPrevious(source, id2) {
   if (!previous) throw new EditRefused("There is no previous sibling");
   return merge2(source, id2, previous.id);
 }
-function setColor(source, id2, color) {
-  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused("Unknown colour");
+function setMeta(source, id2, patch) {
   const doc3 = parse2(source);
   const node = get(doc3, id2);
-  if (!isContainer(node) || !node.text) throw new EditRefused("Colour headings and list items that have a title");
+  if (!isContainer(node) || !node.text) throw new EditRefused("Only headings and list items with a title can carry that");
   labelColumn(doc3, node);
+  const meta2 = { color: node.color, uid: node.uid, pos: node.pos, ...patch };
   const atx = node.type === "heading" && isAtx(doc3.lines[node.textStart]);
   const at = atx ? node.textStart : node.textEnd - (node.type === "heading" ? 2 : 1);
   const lines = [...doc3.lines];
   const body = chomp(lines[at]);
   const tail = atx ? /([ \t]+#+)?[ \t]*$/ : /[ \t]*$/;
   const end = tail.exec(body)[0];
-  const label = body.slice(0, body.length - end.length).replace(new RegExp(`${COLOR_COMMENT.source}$`), "");
-  lines[at] = label + colorComment(color) + end + lines[at].slice(body.length);
+  const label = body.slice(0, body.length - end.length).replace(META_AT_END, "");
+  lines[at] = label + metaComment(meta2) + end + lines[at].slice(body.length);
   const expected = shapeOf(doc3.root, node);
-  shapeAt(expected, id2).color = color;
+  const shape = shapeAt(expected, id2);
+  shape.color = meta2.color;
+  shape.uid = meta2.uid;
+  shape.pos = meta2.pos?.join() ?? "";
   return verify(doc3, lines, expected);
+}
+function setColor(source, id2, color) {
+  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused("Unknown colour");
+  return setMeta(source, id2, { color });
 }
 function sameData(a, b) {
   if (a === b || Object.is(a, b)) return true;

@@ -6936,7 +6936,7 @@ var require_katex = __commonJS({
             }
             return tok;
           };
-          const letCommand = (parser, name, tok, global) => {
+          const letCommand = (parser, name, tok, global2) => {
             let macro = parser.gullet.macros.get(tok.text);
             if (macro == null) {
               tok.noexpand = true;
@@ -6947,7 +6947,7 @@ var require_katex = __commonJS({
                 unexpandable: !parser.gullet.isExpandable(tok.text)
               };
             }
-            parser.gullet.macros.set(name, macro, global);
+            parser.gullet.macros.set(name, macro, global2);
           };
           defineFunction({
             type: "internal",
@@ -11773,11 +11773,11 @@ var require_katex = __commonJS({
              * operation at every level, so takes time linear in their number.
              * A value of undefined means to delete existing definitions.
              */
-            set(name, value, global) {
-              if (global === void 0) {
-                global = false;
+            set(name, value, global2) {
+              if (global2 === void 0) {
+                global2 = false;
               }
-              if (global) {
+              if (global2) {
                 for (let i = 0; i < this.undefStack.length; i++) {
                   delete this.undefStack[i][name];
                 }
@@ -20180,30 +20180,26 @@ var math = { throwOnError: false, trust: false };
 var md = new MarkdownItCallable({ html: false, linkify: true }).use(plugin, math);
 var blockMd = new MarkdownItCallable({ html: true }).use(plugin, math);
 
-// src/core/themes.ts
-var PALETTE = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#17a2b8", "#bcbd22"];
-var THEMES = [
-  { id: "auto", name: "Auto (Orca)", palette: PALETTE },
-  { id: "vibrant", name: "Vibrant", palette: ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#009bc2", "#f032e6", "#7a9e00"] },
-  { id: "pastel", name: "Pastel", palette: ["#e58c8a", "#7fb8a4", "#8aa6e0", "#e3a86b", "#b595d6", "#6fbcd1", "#d99ac0", "#a3b86c"] },
-  { id: "ocean", name: "Ocean", palette: ["#0077b6", "#00a6a6", "#023e8a", "#2a9d8f", "#4895ef", "#006d77", "#5e60ce", "#0096c7"] },
-  { id: "sunset", name: "Sunset", palette: ["#d00000", "#e85d04", "#9d0208", "#f48c06", "#7b2cbf", "#c9184a", "#b5651d", "#ff4d6d"] },
-  { id: "minimal", name: "Minimal", palette: ["#6b7280"] },
-  { id: "neon", name: "Neon Dark", palette: ["#00f5d4", "#f15bb5", "#fee440", "#00bbf9", "#9b5de5", "#39ff14", "#ff6d00", "#ff206e"] }
-];
-var themeById = (id) => THEMES.find((t) => t.id === id) ?? THEMES[0];
-var BRANCH_COLORS = [
-  { color: "#e6194b", name: "Red" },
-  { color: "#f58231", name: "Orange" },
-  { color: "#ffb000", name: "Amber" },
-  { color: "#3cb44b", name: "Green" },
-  { color: "#00b8a9", name: "Teal" },
-  { color: "#1e90ff", name: "Blue" },
-  { color: "#7b4dff", name: "Violet" },
-  { color: "#f032e6", name: "Magenta" }
-];
-var COLOR_COMMENT = /[ \t]*<!--[ \t]*color:[ \t]*(#[0-9a-fA-F]{3,8})[ \t]*-->/;
-var colorComment = (color) => color ? ` <!-- color:${color} -->` : "";
+// src/core/meta.ts
+var TOKEN = "(?:color:[ \\t]*#[0-9a-fA-F]{3,8}|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)";
+var COMMENT = `[ \\t]*<!--[ \\t]*${TOKEN}(?:[ \\t]+${TOKEN})*[ \\t]*-->`;
+var META_AT_END = new RegExp(`(?:${COMMENT})+(?=[ \\t]*$)`);
+var META_ANYWHERE = new RegExp(COMMENT, "g");
+function splitMeta(text2) {
+  const found = META_AT_END.exec(text2);
+  const tail = found?.[0] ?? "";
+  const pos = /floating:[ \t]*(-?\d+),(-?\d+)/.exec(tail);
+  return {
+    text: found ? text2.slice(0, found.index).trimEnd() : text2,
+    color: /color:[ \t]*(#[0-9a-fA-F]{3,8})/.exec(tail)?.[1] ?? null,
+    uid: /id:[ \t]*([A-Za-z0-9_-]+)/.exec(tail)?.[1] ?? null,
+    pos: pos ? [Number(pos[1]), Number(pos[2])] : null
+  };
+}
+function metaComment({ color, uid, pos }) {
+  const own = [pos && `floating:${pos[0]},${pos[1]}`, uid && `id:${uid}`].filter(Boolean).join(" ");
+  return (color ? ` <!-- color:${color} -->` : "") + (own ? ` <!-- ${own} -->` : "");
+}
 
 // src/core/parse.ts
 var CALLOUT_TYPES = ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"];
@@ -20242,6 +20238,8 @@ function makeNode(type, start, end, parent) {
     text: "",
     checked: null,
     color: null,
+    uid: null,
+    pos: null,
     notes: [],
     callouts: [],
     indent: 0,
@@ -20331,11 +20329,11 @@ function parse(source) {
   const nodes = /* @__PURE__ */ new Map();
   const index = (node, id) => {
     if (node.type === "heading" || node.type === "item") {
-      const color = new RegExp(`${COLOR_COMMENT.source}(?=[ \\t]*$)`).exec(node.text);
-      if (color) {
-        node.color = color[1];
-        node.text = node.text.slice(0, color.index).trimEnd();
-      }
+      const meta = splitMeta(node.text);
+      node.text = meta.text;
+      node.color = meta.color;
+      node.uid = meta.uid;
+      node.pos = meta.pos;
     }
     node.id = id;
     nodes.set(id, node);
@@ -20366,6 +20364,29 @@ function nodeAtLine(doc, line) {
     node = next;
   }
 }
+
+// src/core/themes.ts
+var PALETTE = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#17a2b8", "#bcbd22"];
+var THEMES = [
+  { id: "auto", name: "Auto (Orca)", palette: PALETTE },
+  { id: "vibrant", name: "Vibrant", palette: ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#009bc2", "#f032e6", "#7a9e00"] },
+  { id: "pastel", name: "Pastel", palette: ["#e58c8a", "#7fb8a4", "#8aa6e0", "#e3a86b", "#b595d6", "#6fbcd1", "#d99ac0", "#a3b86c"] },
+  { id: "ocean", name: "Ocean", palette: ["#0077b6", "#00a6a6", "#023e8a", "#2a9d8f", "#4895ef", "#006d77", "#5e60ce", "#0096c7"] },
+  { id: "sunset", name: "Sunset", palette: ["#d00000", "#e85d04", "#9d0208", "#f48c06", "#7b2cbf", "#c9184a", "#b5651d", "#ff4d6d"] },
+  { id: "minimal", name: "Minimal", palette: ["#6b7280"] },
+  { id: "neon", name: "Neon Dark", palette: ["#00f5d4", "#f15bb5", "#fee440", "#00bbf9", "#9b5de5", "#39ff14", "#ff6d00", "#ff206e"] }
+];
+var themeById = (id) => THEMES.find((t) => t.id === id) ?? THEMES[0];
+var BRANCH_COLORS = [
+  { color: "#e6194b", name: "Red" },
+  { color: "#f58231", name: "Orange" },
+  { color: "#ffb000", name: "Amber" },
+  { color: "#3cb44b", name: "Green" },
+  { color: "#00b8a9", name: "Teal" },
+  { color: "#1e90ff", name: "Blue" },
+  { color: "#7b4dff", name: "Violet" },
+  { color: "#f032e6", name: "Magenta" }
+];
 
 // node_modules/yaml/browser/dist/nodes/identity.js
 var ALIAS = /* @__PURE__ */ Symbol.for("yaml.alias");
@@ -21229,7 +21250,7 @@ function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth 
     else
       end = lineWidth - indentAtStart;
   }
-  let split = void 0;
+  let split2 = void 0;
   let prev = void 0;
   let overflow = false;
   let i = -1;
@@ -21262,18 +21283,18 @@ function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth 
       if (mode === FOLD_BLOCK)
         i = consumeMoreIndentedLines(text2, i, indent.length);
       end = i + indent.length + endStep;
-      split = void 0;
+      split2 = void 0;
     } else {
       if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
         const next = text2[i + 1];
         if (next && next !== " " && next !== "\n" && next !== "	")
-          split = i;
+          split2 = i;
       }
       if (i >= end) {
-        if (split) {
-          folds.push(split);
-          end = split + endStep;
-          split = void 0;
+        if (split2) {
+          folds.push(split2);
+          end = split2 + endStep;
+          split2 = void 0;
         } else if (mode === FOLD_QUOTED) {
           while (prev === " " || prev === "	") {
             prev = ch;
@@ -21286,7 +21307,7 @@ function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth 
           folds.push(j);
           escapedFolds[j] = true;
           end = j + endStep;
-          split = void 0;
+          split2 = void 0;
         } else {
           overflow = true;
         }
@@ -23170,11 +23191,11 @@ function getTags(customTags, schemaName, addMergeTag) {
 // node_modules/yaml/browser/dist/schema/Schema.js
 var sortMapEntriesByKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
 var Schema = class _Schema {
-  constructor({ compat, customTags, merge: merge3, resolveKnownTags, schema: schema4, sortMapEntries, toStringDefaults }) {
+  constructor({ compat, customTags, merge: merge4, resolveKnownTags, schema: schema4, sortMapEntries, toStringDefaults }) {
     this.compat = Array.isArray(compat) ? getTags(compat, "compat") : compat ? getTags(null, compat) : null;
     this.name = typeof schema4 === "string" && schema4 || "core";
     this.knownTags = resolveKnownTags ? coreKnownTags : {};
-    this.tags = getTags(customTags, this.name, merge3);
+    this.tags = getTags(customTags, this.name, merge4);
     this.toStringOptions = toStringDefaults ?? null;
     Object.defineProperty(this, MAP, { value: map2 });
     Object.defineProperty(this, SCALAR, { value: string });
@@ -24364,13 +24385,13 @@ function parseBlockScalarHeader({ offset, props }, strict, onError) {
   return { mode, indent, chomp: chomp2, comment, length };
 }
 function splitLines2(source) {
-  const split = source.split(/\n( *)/);
-  const first = split[0];
+  const split2 = source.split(/\n( *)/);
+  const first = split2[0];
   const m = first.match(/^( *)/);
   const line0 = m?.[1] ? [m[1], first.slice(m[1].length)] : ["", first];
   const lines = [line0];
-  for (let i = 1; i < split.length; i += 2)
-    lines.push([split[i], split[i + 1]]);
+  for (let i = 1; i < split2.length; i += 2)
+    lines.push([split2[i], split2[i + 1]]);
   return lines;
 }
 
@@ -26699,6 +26720,8 @@ function shapeOf(node, marked) {
     text: node.type === "code" || node.type === "table" || node.type === "math" ? node.text.split(/\r?\n|\r/).map((l) => l.trim()).join("\n").trim() : node.text.trim(),
     checked: node.checked,
     color: node.color,
+    uid: node.uid,
+    pos: node.pos?.join() ?? "",
     mark: node === marked,
     children: node.children.map((c) => shapeOf(c, marked))
   };
@@ -26709,6 +26732,8 @@ var bare2 = (shape) => [
   shape.text,
   shape.checked,
   shape.color,
+  shape.uid,
+  shape.pos,
   shape.children.map(bare2)
 ];
 function findMarked(shape, id = "0") {
@@ -26754,6 +26779,7 @@ function rename(source, id, label) {
   const doc = parse(source);
   const node = get(doc, id);
   let text2 = cleanLabel(label);
+  if (!text2 && (node.uid || node.pos)) throw new EditRefused("A standalone or linked node needs a title");
   const lines = [...doc.lines];
   const first = lines[node.textStart];
   const ending = first.slice(chomp(first).length);
@@ -26762,20 +26788,20 @@ function rename(source, id, label) {
     if (atx) {
       text2 = oneLine(label);
       const bom = first.startsWith("\uFEFF") ? "\uFEFF" : "";
-      lines[node.start] = `${bom}${atx[1]} ${text2}${text2 ? colorComment(node.color) : ""}${atx[4] ?? ""}${ending}`;
+      lines[node.start] = `${bom}${atx[1]} ${text2}${text2 ? metaComment(node) : ""}${atx[4] ?? ""}${ending}`;
     } else {
       if (!text2) throw new EditRefused("A heading underlined with === or --- needs a title");
-      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text2 + colorComment(node.color) + ending);
+      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text2 + metaComment(node) + ending);
     }
   } else if (node.type === "item") {
     const onMarkerLine = node.textStart === node.start;
     const prefix = onMarkerLine ? ITEM_PREFIX.exec(chomp(first))[0].replace(/([-*+.)\]])$/, "$1 ") : leading(first);
-    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, "") : chomp(first)).replace(COLOR_COMMENT, "");
+    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, "") : chomp(first)).replace(META_AT_END, "");
     if (!node.text.startsWith(written.trim())) {
       throw new EditRefused("Edit this item in the Markdown pane");
     }
     const count = node.text ? node.textEnd - node.textStart : 1;
-    lines.splice(node.textStart, count, prefix + text2 + (text2 ? colorComment(node.color) : "") + ending);
+    lines.splice(node.textStart, count, prefix + text2 + (text2 ? metaComment(node) : "") + ending);
   } else {
     throw new EditRefused("Edit code, tables and math in the Markdown pane");
   }
@@ -26853,6 +26879,8 @@ var blank = (type, level, text2) => ({
   text: text2,
   checked: null,
   color: null,
+  uid: null,
+  pos: "",
   children: [],
   mark: true
 });
@@ -26940,7 +26968,7 @@ function relevel(block2, node, delta) {
       out[at] = line.replace(/#{1,6}/, "#".repeat(level));
     } else {
       const end = heading2.textEnd - node.start;
-      out.splice(at, end - at, `${"#".repeat(level)} ${heading2.text}${colorComment(heading2.color)}${/\r?\n$/.exec(out[end - 1])?.[0] ?? ""}`);
+      out.splice(at, end - at, `${"#".repeat(level)} ${heading2.text}${metaComment(heading2)}${/\r?\n$/.exec(out[end - 1])?.[0] ?? ""}`);
     }
   };
   const later = (heading2) => [...heading2.children].reverse().forEach((c) => {
@@ -27055,10 +27083,10 @@ function labelColumn(doc, node) {
   if (node.textStart !== node.start) return leading(line).length;
   const prefix = ITEM_PREFIX.exec(line.replace(/^\uFEFF/, ""))[0];
   const column = prefix.length + (line.startsWith("\uFEFF") ? 1 : 0);
-  if (!node.text.startsWith(line.slice(column).replace(COLOR_COMMENT, "").trim())) throw new EditRefused("Edit this item in the Markdown pane");
+  if (!node.text.startsWith(line.slice(column).replace(META_AT_END, "").trim())) throw new EditRefused("Edit this item in the Markdown pane");
   return column;
 }
-function mark(source, id, change) {
+function mark(source, id, change2) {
   const doc = parse(source);
   const node = get(doc, id);
   if (!isContainer(node)) throw new EditRefused("Mark headings and list items");
@@ -27069,8 +27097,8 @@ function mark(source, id, change) {
   const body = chomp(first);
   const written = splitLabel(body.slice(column), heading2);
   const parsed = splitLabel(node.text, heading2);
-  change(written);
-  change(parsed);
+  change2(written);
+  change2(parsed);
   const escape2 = (text2) => heading2 && isAtx(first) ? text2 : escapeStart(text2);
   let head = body.slice(0, column);
   const next = escape2(joinLabel(written));
@@ -27206,7 +27234,7 @@ function contents(source) {
     if (token.type === "blockquote_open") quoted++;
     if (token.type === "blockquote_close") quoted--;
     if (!["inline", "html_block", "fence", "code_block", "math_block", "hr"].includes(token.type)) continue;
-    const text2 = token.content.replace(new RegExp(COLOR_COMMENT.source, "g"), "").replace(/^\[[ xX]\]([ \t\r\n]+|$)/, "").split("\n").map((l) => l.trim()).join(" ").trim();
+    const text2 = token.content.replace(META_ANYWHERE, "").replace(/^\[[ xX]\]([ \t\r\n]+|$)/, "").split("\n").map((l) => l.trim()).join(" ").trim();
     if (text2 || token.type !== "inline") out.push(`${quoted} ${token.type === "inline" ? "" : token.type} ${text2}`);
   }
   return out;
@@ -27276,27 +27304,29 @@ function merge2(source, id, targetId) {
   const box = found.type === "item" && found.checked === null && node.checked !== null && found.textStart === found.start;
   const closing = atx ? /[ \t]+#+[ \t]*$/.exec(body)?.[0] ?? "" : "";
   const color = text2 ? target.color ?? node.color : null;
+  const uid = text2 ? target.uid ?? node.uid : null;
   const count = found.type === "heading" ? atx ? 1 : found.textEnd - found.textStart - 1 : Math.max(1, found.textEnd - found.textStart);
   lines.splice(
     found.textStart,
     count,
-    prefix + (box ? `[${node.checked ? "x" : " "}] ` : "") + text2 + colorComment(color) + closing + first.slice(body.length)
+    prefix + (box ? `[${node.checked ? "x" : " "}] ` : "") + text2 + metaComment({ color, uid, pos: target.pos }) + closing + first.slice(body.length)
   );
   const expected = shapeOf(doc.root, target);
   const to = shapeAt(expected, targetId);
   const siblings = shapeAt(expected, node.parent.id).children;
   const moved = shapeAt(expected, id);
   siblings.splice(indexOf(id), 1);
-  const split = (children) => {
+  const split2 = (children) => {
     const n = children.findIndex((c) => c.type === "heading");
     return n < 0 ? [children, []] : [children.slice(0, n), children.slice(n)];
   };
-  const [mine, mySubs] = split(to.children);
-  const [theirs, theirSubs] = split(moved.children);
+  const [mine, mySubs] = split2(to.children);
+  const [theirs, theirSubs] = split2(moved.children);
   theirSubs.forEach((s) => shiftLevels(s, delta));
   to.children = [...mine, ...theirs, ...mySubs, ...theirSubs];
   to.text = text2;
   to.color = color;
+  to.uid = uid;
   if (box) to.checked = node.checked;
   const result = verify(doc, lines, expected);
   const wanted = contents(source);
@@ -27321,23 +27351,30 @@ function mergeWithPrevious(source, id) {
   if (!previous) throw new EditRefused("There is no previous sibling");
   return merge2(source, id, previous.id);
 }
-function setColor(source, id, color) {
-  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused("Unknown colour");
+function setMeta(source, id, patch) {
   const doc = parse(source);
   const node = get(doc, id);
-  if (!isContainer(node) || !node.text) throw new EditRefused("Colour headings and list items that have a title");
+  if (!isContainer(node) || !node.text) throw new EditRefused("Only headings and list items with a title can carry that");
   labelColumn(doc, node);
+  const meta = { color: node.color, uid: node.uid, pos: node.pos, ...patch };
   const atx = node.type === "heading" && isAtx(doc.lines[node.textStart]);
   const at = atx ? node.textStart : node.textEnd - (node.type === "heading" ? 2 : 1);
   const lines = [...doc.lines];
   const body = chomp(lines[at]);
   const tail = atx ? /([ \t]+#+)?[ \t]*$/ : /[ \t]*$/;
   const end = tail.exec(body)[0];
-  const label = body.slice(0, body.length - end.length).replace(new RegExp(`${COLOR_COMMENT.source}$`), "");
-  lines[at] = label + colorComment(color) + end + lines[at].slice(body.length);
+  const label = body.slice(0, body.length - end.length).replace(META_AT_END, "");
+  lines[at] = label + metaComment(meta) + end + lines[at].slice(body.length);
   const expected = shapeOf(doc.root, node);
-  shapeAt(expected, id).color = color;
+  const shape = shapeAt(expected, id);
+  shape.color = meta.color;
+  shape.uid = meta.uid;
+  shape.pos = meta.pos?.join() ?? "";
   return verify(doc, lines, expected);
+}
+function setColor(source, id, color) {
+  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused("Unknown colour");
+  return setMeta(source, id, { color });
 }
 function sameData(a, b) {
   if (a === b || Object.is(a, b)) return true;
@@ -28038,10 +28075,325 @@ function searchNodes(doc, query) {
   if (!wanted.trim()) return [];
   return [...doc.nodes.values()].filter((node) => node.type !== "root" && [node.text, noteText(doc, node), ...node.callouts.flatMap((c) => [c.header, c.text])].some((text2) => fold(text2).includes(wanted))).map((node) => node.id);
 }
+
+// src/core/diagram.ts
+var diagram_exports = {};
+__export(diagram_exports, {
+  FLOAT: () => FLOAT,
+  addFloating: () => addFloating,
+  addGroup: () => addGroup,
+  addLink: () => addLink,
+  addToGroup: () => addToGroup,
+  assemble: () => assemble,
+  edit: () => edit,
+  editPair: () => editPair,
+  isFloating: () => isFloating,
+  isFloatingRoot: () => isFloatingRoot,
+  merge: () => merge3,
+  mergeIntoParent: () => mergeIntoParent2,
+  mergeWithPrevious: () => mergeWithPrevious2,
+  moveFloating: () => moveFloating,
+  readDiagram: () => readDiagram,
+  removeFromGroup: () => removeFromGroup,
+  removeLink: () => removeLink,
+  split: () => split,
+  ungroup: () => ungroup,
+  updateGroup: () => updateGroup,
+  updateLink: () => updateLink
+});
+var OPEN = "<!-- branchmd:floating -->";
+var CLOSE = "<!-- /branchmd:floating -->";
+var DATA = "<!-- branchmd:diagram";
+var FLOAT = "f:";
+var isFloating = (id) => id.startsWith(FLOAT);
+var isFloatingRoot = (id) => isFloating(id) && id.slice(FLOAT.length).split(".").length === 2;
+var refuse = (message) => new EditRefused(message);
+function readData(block2) {
+  const data = { groups: [], links: [] };
+  const str = (v) => typeof v === "string" ? v : "";
+  const list2 = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  const lines = block2.split(/\r?\n|\r/).map((l) => l.trim()).filter(Boolean);
+  if (lines.shift() !== DATA || lines.pop() !== "-->") return null;
+  for (const line of lines) {
+    let item;
+    try {
+      item = JSON.parse(line);
+    } catch {
+      return null;
+    }
+    if (str(item?.group)) {
+      data.groups.push({ id: item.group, title: str(item.title), members: list2(item.members), branches: list2(item.branches), color: str(item.color) });
+    } else if (str(item?.link) && str(item.from) && str(item.to)) {
+      const dir = item.dir === "both" || item.dir === "none" ? item.dir : "forward";
+      data.links.push({ id: item.link, from: item.from, to: item.to, label: str(item.label), dir, dashed: item.dashed === true, color: str(item.color) });
+    } else return null;
+  }
+  return data;
+}
+function writeData(data, eol) {
+  const json = (value) => JSON.stringify(value).replaceAll(">", "\\u003e");
+  const rows = [
+    ...data.groups.map((g) => json({ group: g.id, title: g.title, members: g.members, branches: g.branches, color: g.color })),
+    ...data.links.map((l) => json({ link: l.id, from: l.from, to: l.to, label: l.label, dir: l.dir, dashed: l.dashed, color: l.color }))
+  ];
+  return rows.length ? [DATA, ...rows, "-->"].map((l) => l + eol).join("") : "";
+}
+var blankLine = (line) => line !== void 0 && /^[ \t]*\r?\n?$|^\r$/.test(line);
+function split(source) {
+  const eol = /\r\n/.test(source) ? "\r\n" : "\n";
+  const parts = { body: source, floating: "", data: { groups: [], links: [] }, broken: "", eol };
+  if (!source.includes("branchmd:")) return parts;
+  const lines = splitLines(source);
+  const skip = parse(source).bodyStart;
+  const blocks = blockMd.parse(lines.slice(skip).join("").replace(/^\uFEFF/, ""), {}).filter((t) => t.type === "html_block" && t.level === 0 && t.map).map((t) => ({ text: t.content.trim(), start: t.map[0] + skip, end: t.map[1] + skip }));
+  const cuts = [];
+  const open = blocks.find((b) => b.text === OPEN);
+  const close = open && blocks.find((b) => b.text === CLOSE && b.start >= open.end);
+  if (open && close) {
+    let from = open.end;
+    let to = close.start;
+    while (from < to && blankLine(lines[from])) from++;
+    while (to > from && blankLine(lines[to - 1])) to--;
+    parts.floating = lines.slice(from, to).join("");
+    cuts.push([open.start, close.start + 1]);
+  }
+  const data = blocks.find((b) => b.text.startsWith(DATA) && b.text.endsWith("-->"));
+  if (data) {
+    let end = data.end;
+    while (end > data.start + 1 && blankLine(lines[end - 1])) end--;
+    const block2 = lines.slice(data.start, end).join("");
+    const read = readData(block2.trim());
+    if (read) parts.data = read;
+    else parts.broken = block2;
+    cuts.push([data.start, end]);
+  }
+  for (const [start, end] of cuts.sort((a, b) => b[0] - a[0])) {
+    lines.splice(start, end - start);
+    if (blankLine(lines[start - 1]) && (start >= lines.length || blankLine(lines[start]))) lines.splice(start - 1, 1);
+  }
+  parts.body = lines.join("");
+  return parts;
+}
+function assemble({ body, floating, data, broken, eol }) {
+  let out = body;
+  const add = (block2) => {
+    if (out) out += (/[\r\n]$/.test(out) ? "" : eol) + eol;
+    out += block2;
+  };
+  const line = (text2) => /[\r\n]$/.test(text2) ? text2 : text2 + eol;
+  if (floating.trim()) add(line(OPEN) + eol + line(floating) + eol + line(CLOSE));
+  const written = broken ? line(broken) : writeData(data, eol);
+  if (written) add(written);
+  return out;
+}
+function readDiagram(source) {
+  const parts = split(source);
+  const doc = parse(parts.body);
+  const float3 = parse(parts.floating);
+  for (const node of float3.nodes.values()) node.id = FLOAT + node.id;
+  float3.nodes = new Map([...float3.nodes.values()].map((n) => [n.id, n]));
+  const nodes = new Map([...doc.nodes, ...float3.nodes]);
+  const byUid = /* @__PURE__ */ new Map();
+  for (const node of nodes.values()) if (node.uid && !byUid.has(node.uid)) byUid.set(node.uid, node.id);
+  return { doc, float: float3, data: parts.data, broken: !!parts.broken, nodes, byUid };
+}
+var sideOf = (id) => isFloating(id) ? "floating" : "body";
+var local = (id) => isFloating(id) ? id.slice(FLOAT.length) : id;
+var global = (side, id) => id && side === "floating" ? id === "0" ? null : FLOAT + id : id;
+var uidsOf = (text2) => new Set([...parse(text2).nodes.values()].flatMap((n) => n.uid ? [n.uid] : []));
+var referenced = (data) => /* @__PURE__ */ new Set([
+  ...data.groups.flatMap((g) => [...g.members, ...g.branches]),
+  ...data.links.flatMap((l) => [l.from, l.to])
+]);
+function forget(data, gone) {
+  const emptied = /* @__PURE__ */ new Set();
+  for (const group of data.groups) {
+    const before = group.members.length + group.branches.length;
+    group.members = group.members.filter((m) => !gone.has(m));
+    group.branches = group.branches.filter((m) => !gone.has(m));
+    if (before && !group.members.length && !group.branches.length) emptied.add(group.id);
+  }
+  data.groups = data.groups.filter((g) => !emptied.has(g.id));
+  data.links = data.links.filter((l) => !gone.has(l.from) && !gone.has(l.to) && !emptied.has(l.from) && !emptied.has(l.to));
+}
+function release(parts, was) {
+  const now = referenced(parts.data);
+  for (const uid of was) {
+    if (now.has(uid)) continue;
+    for (const side of ["body", "floating"]) {
+      const node = [...parse(parts[side]).nodes.values()].find((n) => n.uid === uid);
+      if (node) parts[side] = setMeta(parts[side], node.id, { uid: null }).text;
+    }
+  }
+}
+function edit(source, id, op) {
+  const parts = split(source);
+  const side = sideOf(id);
+  const before = uidsOf(parts[side]);
+  const result = op(parts[side], local(id));
+  const after = uidsOf(result.text);
+  parts[side] = result.text;
+  const gone = new Set([...before].filter((u) => !after.has(u)));
+  if (gone.size && !parts.broken) {
+    const was = referenced(parts.data);
+    forget(parts.data, gone);
+    release(parts, was);
+  }
+  return { text: assemble(parts), id: global(side, result.id) };
+}
+function editPair(source, id, targetId, op) {
+  if (sideOf(id) !== sideOf(targetId)) throw refuse("Standalone nodes and the main map cannot be moved into each other yet");
+  return edit(source, id, (part, own) => op(part, own, local(targetId)));
+}
+function merge3(source, id, targetId) {
+  const { nodes } = readDiagram(source);
+  const from = nodes.get(id)?.uid;
+  const to = nodes.get(targetId)?.uid;
+  let text2 = source;
+  if (from && to && from !== to) {
+    const parts = split(source);
+    const swap = (value) => value === from ? to : value;
+    for (const g of parts.data.groups) {
+      g.members = [...new Set(g.members.map(swap))];
+      g.branches = [...new Set(g.branches.map(swap))];
+    }
+    parts.data.links = parts.data.links.map((l) => ({ ...l, from: swap(l.from), to: swap(l.to) })).filter((l) => l.from !== l.to);
+    text2 = assemble(parts);
+  }
+  return editPair(text2, id, targetId, merge2);
+}
+function mergeIntoParent2(source, id) {
+  const parent = readDiagram(source).nodes.get(id)?.parent;
+  if (!parent || parent.type === "root") throw refuse("There is no parent to merge into");
+  return merge3(source, id, parent.id);
+}
+function mergeWithPrevious2(source, id) {
+  const node = readDiagram(source).nodes.get(id);
+  const previous = node?.parent?.children[node.parent.children.indexOf(node) - 1];
+  if (!previous || isFloatingRoot(id)) throw refuse("There is no previous sibling");
+  return merge3(source, id, previous.id);
+}
+function change(source, act) {
+  const parts = split(source);
+  if (parts.broken) throw refuse("Fix the branchmd:diagram block in the Markdown first");
+  const was = referenced(parts.data);
+  const id = act(parts, was);
+  release(parts, was);
+  return { text: assemble(parts), id };
+}
+var nextId = (prefix, used) => {
+  let n = 1;
+  while (used.has(`${prefix}${n}`)) n++;
+  return `${prefix}${n}`;
+};
+function ensureUid(parts, treeId) {
+  const side = sideOf(treeId);
+  const node = parse(parts[side]).nodes.get(local(treeId));
+  if (!node || node.type !== "item" && node.type !== "heading") {
+    throw refuse("Only headings and list items can be linked or grouped");
+  }
+  if (node.uid) return node.uid;
+  const used = /* @__PURE__ */ new Set([...uidsOf(parts.body), ...uidsOf(parts.floating), ...referenced(parts.data)]);
+  const uid = nextId(side === "body" ? "n" : "f", used);
+  parts[side] = setMeta(parts[side], node.id, { uid }).text;
+  return uid;
+}
+var endId = (parts, end) => {
+  if ("node" in end) return ensureUid(parts, end.node);
+  if (!parts.data.groups.some((g) => g.id === end.group)) throw refuse("That panel no longer exists");
+  return end.group;
+};
+function addLink(source, from, to, label = "") {
+  if (JSON.stringify(from) === JSON.stringify(to)) throw refuse("A relationship needs two different ends");
+  return change(source, (parts) => {
+    const link2 = { id: "", from: endId(parts, from), to: endId(parts, to), label, dir: "forward", dashed: false, color: "" };
+    link2.id = nextId("r", new Set(parts.data.links.map((l) => l.id)));
+    parts.data.links.push(link2);
+    return link2.id;
+  });
+}
+function updateLink(source, id, patch) {
+  return change(source, (parts) => {
+    const link2 = parts.data.links.find((l) => l.id === id);
+    if (!link2) throw refuse("That relationship no longer exists");
+    Object.assign(link2, patch);
+    return id;
+  });
+}
+function removeLink(source, id) {
+  return change(source, (parts) => {
+    parts.data.links = parts.data.links.filter((l) => l.id !== id);
+    return null;
+  });
+}
+function addGroup(source, ids, branch = false, title = "Group") {
+  if (!ids.length) throw refuse("Select the nodes to group first");
+  return change(source, (parts) => {
+    const uids = [...new Set(ids.map((id) => ensureUid(parts, id)))];
+    const group = { id: nextId("g", new Set(parts.data.groups.map((g) => g.id))), title, members: branch ? [] : uids, branches: branch ? uids : [], color: "" };
+    parts.data.groups.push(group);
+    return group.id;
+  });
+}
+var groupOf = (parts, id) => {
+  const group = parts.data.groups.find((g) => g.id === id);
+  if (!group) throw refuse("That panel no longer exists");
+  return group;
+};
+function updateGroup(source, id, patch) {
+  return change(source, (parts) => {
+    Object.assign(groupOf(parts, id), patch);
+    return id;
+  });
+}
+function addToGroup(source, id, ids) {
+  return change(source, (parts) => {
+    const group = groupOf(parts, id);
+    for (const node of ids) {
+      const uid = ensureUid(parts, node);
+      if (!group.members.includes(uid) && !group.branches.includes(uid)) group.members.push(uid);
+    }
+    return id;
+  });
+}
+function removeFromGroup(source, id, ids) {
+  const { nodes } = readDiagram(source);
+  const uids = new Set(ids.map((n) => nodes.get(n)?.uid));
+  return change(source, (parts) => {
+    const group = groupOf(parts, id);
+    group.members = group.members.filter((m) => !uids.has(m));
+    group.branches = group.branches.filter((m) => !uids.has(m));
+    if (!group.members.length && !group.branches.length) throw refuse("That would empty the panel; use Ungroup");
+    return id;
+  });
+}
+function ungroup(source, id) {
+  return change(source, (parts) => {
+    groupOf(parts, id);
+    parts.data.groups = parts.data.groups.filter((g) => g.id !== id);
+    parts.data.links = parts.data.links.filter((l) => l.from !== id && l.to !== id);
+    return null;
+  });
+}
+var coordinates = (x, y) => [Math.round(x) || 0, Math.round(y) || 0];
+function addFloating(source, x, y, label = "New node") {
+  const parts = split(source);
+  const text2 = cleanLabel(label) || "New node";
+  const [px, py] = coordinates(x, y);
+  const before = parts.floating && !/[\r\n]$/.test(parts.floating) ? parts.floating + parts.eol : parts.floating;
+  const count = parse(before).root.children.length;
+  parts.floating = `${before}- ${text2} <!-- floating:${px},${py} -->${parts.eol}`;
+  const added = parse(parts.floating).root.children;
+  if (added.length !== count + 1) throw refuse("A standalone node cannot be added after what is in that block; edit it in the Markdown pane");
+  return { text: assemble(parts), id: FLOAT + added[count].id };
+}
+function moveFloating(source, id, x, y) {
+  if (!isFloatingRoot(id)) throw refuse("Only standalone nodes are placed freely");
+  return edit(source, id, (part, own) => setMeta(part, own, { pos: coordinates(x, y) }));
+}
 export {
   BRANCH_COLORS,
   CALLOUT_TYPES,
-  COLOR_COMMENT,
   DEFAULTS,
   EditRefused,
   FLAGS,
@@ -28049,6 +28401,8 @@ export {
   GAP_Y,
   ICONS,
   ITEM_PREFIX,
+  META_ANYWHERE,
+  META_AT_END,
   PALETTE,
   PRIORITIES,
   SHORTCUTS,
@@ -28060,8 +28414,8 @@ export {
   chomp,
   cleanLabel,
   clearIcons,
-  colorComment,
   columns,
+  diagram_exports as diagram,
   dropMode,
   foldToLevel,
   indentNode,
@@ -28075,6 +28429,7 @@ export {
   mergeIntoParent,
   mergeText,
   mergeWithPrevious,
+  metaComment,
   move,
   moveStep,
   navigate,
@@ -28090,11 +28445,13 @@ export {
   setCallout,
   setColor,
   setFlag,
+  setMeta,
   setNote,
   setTheme,
   splitBranches,
   splitLabel,
   splitLines,
+  splitMeta,
   textChange,
   themeById,
   toggleCheck,
