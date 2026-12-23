@@ -67,6 +67,12 @@ export function menuSections(node: MapNode, folded: boolean, readOnly: boolean):
   ]
 }
 
+/** Just the flag and icon choices, for the toolbar above the map. */
+export function markerSections(node: MapNode, readOnly: boolean): Section[] {
+  const all = menuSections(node, false, readOnly)
+  return all.slice(all.findIndex((s) => s.heading === 'Flag'))
+}
+
 /** Draw the menu at the pointer, kept inside the window. */
 export function openMenu(menu: HTMLElement, sections: Section[], x: number, y: number): void {
   menu.replaceChildren(...sections.map((section) => {

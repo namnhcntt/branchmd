@@ -16,7 +16,8 @@ import type { Placed, ViewNode } from '../core/layout.ts'
 import { MindMap, type Chosen, type Extra, type Target } from './map.ts'
 import { viewExtra, viewTree } from './view-tree.ts'
 import { toHtml, toPng, toSvg } from './export.ts'
-import { canvasSections, groupSections, linkSections, menuSections, openMenu, type Section } from './menu.ts'
+import { canvasSections, groupSections, linkSections, markerSections, menuSections, openMenu, type Section } from './menu.ts'
+import { drawBar, groupItems, linkItems, nodeItems, type BarItem } from './bar.ts'
 import { popover } from './popover.ts'
 import { searchBar } from './search.ts'
 import { searchNodes } from '../core/search.ts'
@@ -45,6 +46,9 @@ let layoutChoice: Layout | null = null
 let fitted = false
 const folds = new Map<string, boolean>()
 const map = new MindMap(stage)
+const bar = $('bar')
+// The toolbar floats over the top of the map.
+map.topInset = 44
 let search: ReturnType<typeof searchBar> | undefined
 
 /** Marks changes that came from Orca, so they are not sent back. */
@@ -162,6 +166,7 @@ function draw(): void {
   while (id && !find(id)) id = id.includes('.') ? id.slice(0, id.lastIndexOf('.')) : null
   if (id !== map.selected && !map.chosen) map.select(id ?? viewRoot(doc).id)
   search?.refresh()
+  updateBar()
   $('layout').textContent = currentLayout() === 'right' ? 'One-sided' : 'Two-sided'
 }
 
@@ -736,6 +741,8 @@ function showOtherMenu(target: Element, at: { x: number; y: number }): void {
 
 map.svg.addEventListener('contextmenu', (event) => {
   event.preventDefault()
+  // Touch times its own long press.
+  if (lastPointer === 'touch') return
   finishRename()
   const id = nodeFrom(event.target as Element)
   if (id) showMenu(id, { x: event.clientX, y: event.clientY })
@@ -765,14 +772,11 @@ function chosenCommand(name: string, value: string): boolean {
   return true
 }
 
-menu.addEventListener('click', (event) => {
-  const button = (event.target as Element).closest<HTMLButtonElement>('[data-command]')
-  const id = menuFor
-  if (!button || id === null) return
-  const colon = button.dataset.command!.indexOf(':')
-  const name = colon < 0 ? button.dataset.command! : button.dataset.command!.slice(0, colon)
-  const value = colon < 0 ? '' : button.dataset.command!.slice(colon + 1)
-  closeMenu()
+/** A button of the menu or the toolbar. `id`: the node it acts on, empty for none. */
+function runCommand(command: string, id: string): void {
+  const colon = command.indexOf(':')
+  const name = colon < 0 ? command : command.slice(0, colon)
+  const value = colon < 0 ? '' : command.slice(colon + 1)
   if (name === 'floating-here') return addFloating(canvasAt.x, canvasAt.y)
   if (chosenCommand(name, value)) return
   if (id) {
@@ -780,9 +784,17 @@ menu.addEventListener('click', (event) => {
     select(id)
     map.mark(marked)
   }
-  const command = commands[name]
-  if (command) apply((s) => command(s, id, value))
+  const run = commands[name]
+  if (run) apply((s) => run(s, id, value))
   else actions[name]!()
+}
+
+menu.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-command]')
+  const id = menuFor
+  if (!button || id === null) return
+  closeMenu()
+  runCommand(button.dataset.command!, id)
 })
 menu.addEventListener('keydown', (event) => {
   event.stopPropagation()
@@ -808,6 +820,64 @@ window.addEventListener('focus', () => {
 })
 window.addEventListener('resize', () => closeMenu())
 map.svg.addEventListener('wheel', () => closeMenu(), { passive: true })
+
+// ---- Toolbar over the selection -------------------------------------------------
+
+function barItems(): BarItem[] | null {
+  if (map.chosen) {
+    const { kind, id } = map.chosen
+    if (kind === 'link') {
+      const link = model.data.links.find((l) => l.id === id)
+      return link ? linkItems(link, session.readOnly) : null
+    }
+    const found = model.data.groups.find((g) => g.id === id)
+    return found ? groupItems(found, session.readOnly) : null
+  }
+  const id = map.selected ?? (map.marked.size ? [...map.marked][0]! : null)
+  const node = id ? model.nodes.get(id) : null
+  return id && node ? nodeItems(node, map.marked.size, d.isFloatingRoot(id), session.readOnly) : null
+}
+
+/** Once per burst of selection changes. */
+let barDue = false
+function updateBar(): void {
+  if (barDue) return
+  barDue = true
+  queueMicrotask(() => {
+    barDue = false
+    const scroll = bar.scrollLeft
+    drawBar(bar, barItems())
+    bar.scrollLeft = scroll
+    // The connector follows the selection, so that a touch screen can reach it.
+    const target = chosenTarget()
+    map.showHandle(!session.readOnly && linkable(target) ? target : null)
+  })
+}
+map.onSelection = updateBar
+
+// Buttons must not take focus from the map or the rename box.
+bar.addEventListener('mousedown', (event) => event.preventDefault())
+bar.addEventListener('wheel', (event) => {
+  event.preventDefault()
+  bar.scrollLeft += event.deltaX || event.deltaY
+}, { passive: false })
+bar.addEventListener('click', (event) => {
+  const button = (event.target as Element).closest<HTMLButtonElement>('[data-command]')
+  if (!button || button.disabled) return
+  const command = button.dataset.command!
+  finishRename()
+  if (command === 'markers') {
+    const id = map.selected
+    const node = id ? model.nodes.get(id) : null
+    if (!id || !node) return
+    menuFor = id
+    const at = button.getBoundingClientRect()
+    return openMenu(menu, markerSections(node, session.readOnly), at.left, at.bottom + 4)
+  }
+  runCommand(command, map.selected ?? '')
+  // Editors that opened keep the focus; otherwise it goes back to the map.
+  if (!renaming && menu.hidden && $('popover').hidden && $('search').hidden) stage.focus()
+})
 
 // ---- Pointer: select, pan, drag to move, merge, place or connect ------------------
 
@@ -861,24 +931,15 @@ function aimLink(from: Target, x: number, y: number): Target | null {
   return to
 }
 
-map.svg.addEventListener('pointerdown', (event) => {
-  const target = event.target as Element
-  pressed = null
-  // Ctrl+click opens the menu on macOS and must not start a drag.
-  if (event.button !== 0 || (mac && event.ctrlKey) || target.closest('.fold, .check, a, .callout, .note-badge')) return
-  event.preventDefault()
-  finishRename()
-  stage.focus()
+/** A finger or mouse going down on the map: choose what is under it, and say what dragging does. */
+function press(target: Element, x: number, y: number, add: boolean, shift: boolean): Drag | null {
   const id = nodeFrom(target)
   const chosen = chosenFrom(target)
   pressed = { node: id, chosen }
-  const start = { x: event.clientX, y: event.clientY, moved: false }
-  map.svg.setPointerCapture(event.pointerId)
-
-  if (target.closest('.handle')) {
+  const start = { x, y, moved: false }
+  if (target.closest('.handle, .handle-hit')) {
     const from = map.handleTarget
-    if (from) drag = { ...start, kind: 'connect', id: null, from }
-    return
+    return from ? { ...start, kind: 'connect', id: null, from } : null
   }
   if (linking) {
     const at = targetFrom(target)
@@ -889,26 +950,24 @@ map.svg.addEventListener('pointerdown', (event) => {
       stopLink()
       connect(from, at)
     }
-    return
+    return null
   }
-  if (id && (event.shiftKey || event.metaKey || event.ctrlKey)) {
+  if (id && add) {
     const marked = new Set(map.marked.size ? map.marked : map.selected ? [map.selected] : [])
     if (marked.has(id)) marked.delete(id)
     else marked.add(id)
     if (map.chosen) map.choose(null)
     select(id)
     map.mark(marked)
-    return
+    return null
   }
   if (id) {
     if (!map.marked.has(id)) map.mark([])
     select(id)
-    const rect = d.isFloatingRoot(id) ? map.rectOf({ node: id }) : null
-    drag = { ...start, kind: 'node', id, home: rect ? { x: rect.x, y: rect.y } : undefined }
-    return
+    return nodeDrag(id, start)
   }
   // Shift+drag is always the marquee, also when it starts on a panel or a curve.
-  if (chosen && !event.shiftKey) {
+  if (chosen && !shift) {
     // The picked nodes stay picked, so they can be added to or removed from the panel.
     const marked = [...map.marked]
     map.selected = null
@@ -916,10 +975,129 @@ map.svg.addEventListener('pointerdown', (event) => {
     map.choose(chosen)
     map.mark(marked)
   } else {
-    if (!event.shiftKey) map.mark([])
+    if (!shift) map.mark([])
     if (map.chosen) map.choose(null)
   }
-  drag = { ...start, kind: event.shiftKey ? 'marquee' : 'pan', id: null }
+  return { ...start, kind: shift ? 'marquee' : 'pan', id: null }
+}
+
+function nodeDrag(id: string, start: { x: number; y: number; moved: boolean }): Drag {
+  const rect = d.isFloatingRoot(id) ? map.rectOf({ node: id }) : null
+  return { ...start, kind: 'node', id, home: rect ? { x: rect.x, y: rect.y } : undefined }
+}
+
+/** A click or tap on empty canvas lets go of the selection, which hides the toolbar. */
+const deselect = () => {
+  map.marked.clear()
+  map.select(null)
+  map.mark([])
+}
+
+// ---- Touch ----------------------------------------------------------------------
+
+const LONG_PRESS = 500
+/** How far a finger may wander and still be a tap or a long press. */
+const SLOP = 8
+/** Fingers on the map. */
+const fingers = new Map<number, { x: number; y: number }>()
+/** The one finger that is tapping, dragging or holding. */
+let touch: { id: number; target: Element; x: number; y: number; timer: number; spent: boolean } | null = null
+let lastTap: { at: number; x: number; y: number; on: string } | null = null
+let lastPointer = 'mouse'
+
+const two = () => [...fingers.values()].slice(0, 2) as [{ x: number; y: number }, { x: number; y: number }]
+
+/** Give up whatever a finger or the mouse was in the middle of. */
+function cancelDrag(): void {
+  const redraw = drag?.kind === 'node' && !!drag.home && drag.moved
+  drag = null
+  clearDrop()
+  marquee.hidden = true
+  map.preview(null)
+  if (redraw) draw()
+}
+
+function endHold(): void {
+  clearTimeout(touch?.timer)
+}
+
+/** What a tap or hold is on, to tell a second tap on the same thing. */
+const touched = (target: Element) => `${nodeFrom(target) ?? ''}|${JSON.stringify(chosenFrom(target))}`
+
+function touchDown(event: PointerEvent): void {
+  // The first finger of a gesture: nothing else can still be down.
+  if (event.isPrimary) fingers.clear()
+  fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+  if (fingers.size > 1) {
+    // Two fingers move the view; what one finger had started is dropped.
+    endHold()
+    touch = null
+    lastTap = null
+    cancelDrag()
+    map.svg.setPointerCapture(event.pointerId)
+    return
+  }
+  const target = event.target as Element
+  if (target.closest('.fold, .fold-hit, .check, a, .callout, .note-badge')) return
+  event.preventDefault()
+  finishRename()
+  closeMenu(false)
+  stage.focus()
+  map.hold()
+  map.svg.setPointerCapture(event.pointerId)
+  const { clientX: x, clientY: y } = event
+  touch = { id: event.pointerId, target, x, y, spent: false, timer: window.setTimeout(() => hold(), LONG_PRESS) }
+  const start = { x, y, moved: false }
+  const id = nodeFrom(target)
+  if (target.closest('.handle, .handle-hit')) {
+    const from = map.handleTarget
+    drag = from ? { ...start, kind: 'connect', id: null, from } : null
+  } else if (id && !linking && !session.readOnly) drag = nodeDrag(id, start)
+  else drag = { ...start, kind: 'pan', id: null }
+}
+
+/** A finger held still opens the menu where it is. */
+function hold(): void {
+  if (!touch || drag?.moved) return
+  touch.spent = true
+  drag = null
+  if (linking) stopLink()
+  const { target, x, y } = touch
+  const id = nodeFrom(target)
+  if (id) showMenu(id, { x, y })
+  else showOtherMenu(target, { x, y })
+}
+
+function tap(target: Element, x: number, y: number): void {
+  const on = touched(target)
+  const again = lastTap && lastTap.on === on && performance.now() - lastTap.at < 350 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30
+  lastTap = again ? null : { at: performance.now(), x, y, on }
+  const wasLinking = !!linking
+  const found = press(target, x, y, false, false)
+  if (found?.kind === 'pan' && !chosenFrom(target) && !wasLinking) deselect()
+  if (!again || wasLinking) return
+  const id = nodeFrom(target)
+  if (id) startRename(id)
+  else if (chosenFrom(target)) renameChosen()
+  else {
+    const at = toMap(x, y)
+    addFloating(at.x - 40, at.y - 12)
+  }
+}
+
+map.svg.addEventListener('pointerdown', (event) => {
+  lastPointer = event.pointerType
+  if (event.pointerType === 'touch') return touchDown(event)
+  const target = event.target as Element
+  pressed = null
+  // Ctrl+click opens the menu on macOS and must not start a drag.
+  if (event.button !== 0 || (mac && event.ctrlKey) || target.closest('.fold, .fold-hit, .check, a, .callout, .note-badge')) return
+  event.preventDefault()
+  finishRename()
+  stage.focus()
+  map.hold()
+  map.svg.setPointerCapture(event.pointerId)
+  drag = press(target, event.clientX, event.clientY, event.shiftKey || event.metaKey || event.ctrlKey, event.shiftKey)
 })
 
 const DROP_LABELS: Record<DropMode, string> = {
@@ -971,6 +1149,34 @@ function drawMarquee(from: Drag, x: number, y: number): void {
 }
 
 map.svg.addEventListener('pointermove', (event) => {
+  if (event.pointerType === 'touch') {
+    const finger = fingers.get(event.pointerId)
+    if (!finger) return
+    if (fingers.size > 1) {
+      const [a0, b0] = two().map((p) => ({ ...p }))
+      finger.x = event.clientX
+      finger.y = event.clientY
+      const [a1, b1] = two()
+      const spread = Math.hypot(a0!.x - b0!.x, a0!.y - b0!.y)
+      const mid = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 }
+      map.pinch(spread ? Math.hypot(a1.x - b1.x, a1.y - b1.y) / spread : 1, mid.x, mid.y,
+        mid.x - (a0!.x + b0!.x) / 2, mid.y - (a0!.y + b0!.y) / 2)
+      return
+    }
+    finger.x = event.clientX
+    finger.y = event.clientY
+    if (touch?.spent || (touch && event.pointerId !== touch.id)) return
+    if (drag && !drag.moved) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < SLOP) return
+      endHold()
+      lastTap = null
+      // Dragging a node selects it, as a mouse press does.
+      if (drag.kind === 'node') {
+        if (!map.marked.has(drag.id!)) map.mark([])
+        select(drag.id)
+      }
+    }
+  }
   if (!drag) {
     if (linking?.from) aimLink(linking.from, event.clientX, event.clientY)
     // The connector follows the hovered node or panel, else the selection.
@@ -1015,6 +1221,26 @@ window.addEventListener('keydown', altChanged)
 window.addEventListener('keyup', altChanged)
 
 map.svg.addEventListener('pointerup', (event) => {
+  if (event.pointerType === 'touch') {
+    if (!fingers.delete(event.pointerId)) return
+    if (fingers.size) {
+      // One finger of a pinch stays down: it pans on from where it is, and is no tap.
+      const [rest] = two()
+      drag = fingers.size === 1 ? { kind: 'pan', id: null, x: rest.x, y: rest.y, moved: true } : drag
+      return
+    }
+    const finger = touch
+    touch = null
+    clearTimeout(finger?.timer)
+    if (finger?.spent) return
+    if (finger && !drag?.moved) {
+      const connecting = drag?.kind === 'connect' ? drag.from : undefined
+      drag = null
+      if (connecting) startLink(connecting)
+      else tap(finger.target, event.clientX, event.clientY)
+      return
+    }
+  }
   const from = drag
   if (from?.moved && from.kind === 'node') {
     pointer = { x: event.clientX, y: event.clientY }
@@ -1032,7 +1258,11 @@ map.svg.addEventListener('pointerup', (event) => {
     else if (!from.moved) startLink(from.from!)
     return
   }
-  if (!from.moved) return
+  if (!from.moved) {
+    // A plain click on empty canvas (not one that was part of link mode).
+    if (from.kind === 'pan' && pressed && !pressed.node && !pressed.chosen) deselect()
+    return
+  }
   if (from.kind === 'marquee') {
     const a = toMap(from.x, from.y)
     const b = toMap(event.clientX, event.clientY)
@@ -1052,16 +1282,18 @@ map.svg.addEventListener('pointerup', (event) => {
   const { id, position } = to
   apply((s) => (position === 'merge' ? d.merge(s, from.id!, id) : d.editPair(s, from.id!, id, (p, a, b) => ops.move(p, a, b, position))))
 })
-map.svg.addEventListener('pointercancel', () => {
-  drag = null
-  clearDrop()
-  marquee.hidden = true
-  map.preview(null)
-  draw()
+map.svg.addEventListener('pointercancel', (event) => {
+  fingers.delete(event.pointerId)
+  if (touch?.id === event.pointerId) {
+    endHold()
+    touch = null
+  }
+  cancelDrag()
 })
 
 map.svg.addEventListener('dblclick', (event) => {
-  if (!pressed || !$('popover').hidden || linking || event.shiftKey || event.metaKey || event.ctrlKey) return
+  // Touch counts its own double taps.
+  if (lastPointer === 'touch' || !pressed || !$('popover').hidden || linking || event.shiftKey || event.metaKey || event.ctrlKey) return
   // Pointer capture retargets the event, so go by what the press was on.
   if (pressed.node) {
     if (map.selected) startRename(map.selected)

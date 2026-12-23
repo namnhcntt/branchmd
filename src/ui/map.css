@@ -83,11 +83,23 @@ foreignObject .content { display: block; width: 100%; max-width: none; }
 .relation-line { fill: none; stroke: var(--tint); stroke-width: 1.8px; }
 .relation.dashed .relation-line { stroke-dasharray: 6 5; }
 .relation-arrow { fill: var(--tint); stroke: none; }
-.relation-hit { fill: none; stroke: transparent; stroke-width: 14px; }
-.relation.selected .relation-line { stroke: var(--orca-ring, #3b82f6); stroke-width: 3px; }
+.relation-hit { fill: none; stroke: transparent; stroke-width: 16px; pointer-events: stroke; vector-effect: non-scaling-stroke; }
+.relation-halo { fill: none; stroke: var(--orca-ring, #3b82f6); stroke-width: 8px; stroke-linecap: round; opacity: 0; pointer-events: none; }
+.relation.hover .relation-halo { opacity: 0.16; }
+.relation.selected .relation-halo { opacity: 0.3; }
+.relation-anchor { fill: var(--orca-background, #fff); stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; pointer-events: none; }
+.fold-hit, .handle-hit { fill: transparent; stroke: transparent; stroke-width: 30px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.handle-hit { cursor: crosshair; }
+.fold-hit { cursor: pointer; }
+@media (any-pointer: coarse) {
+  .fold-hit, .handle-hit { pointer-events: all; }
+  .relation-hit { stroke-width: 32px; }
+}
+.relation.selected .relation-line { stroke: var(--orca-ring, #3b82f6); stroke-width: 2.8px; }
 .relation.selected .relation-arrow { fill: var(--orca-ring, #3b82f6); }
 .pill { fill: var(--orca-background, #fff); stroke: var(--tint); stroke-width: 1px; }
-.relation.selected .pill { stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; }
+.relation.selected .pill { stroke: var(--orca-ring, #3b82f6); stroke-width: 2.5px; }
+.pill.empty { fill: color-mix(in srgb, var(--orca-ring, #3b82f6) 22%, var(--orca-background, #fff)); }
 .pill-text { font: 12px system-ui, sans-serif; fill: var(--orca-foreground, #111); text-anchor: middle; }
 .handle { fill: var(--orca-background, #fff); stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; cursor: crosshair; }
 .preview { fill: none; stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; stroke-dasharray: 5 4; pointer-events: none; }

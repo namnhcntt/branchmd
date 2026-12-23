@@ -69,6 +69,8 @@ Map edits are written back as small changes to the lines involved. Frontmatter, 
 - **Relationships** between any two nodes or panels: drag the dot that appears on a node or panel, or use **Link** / `Ctrl/Cmd+L`. Select one and press `F2` to label it; right-click for direction, line style and colour.
 - **Standalone nodes**: double-click empty canvas or use **+ Floating**, then drag them anywhere. They take children, notes, flags and colours like any node.
 - **Group panels**: pick nodes with `Shift/Cmd+click` or `Shift+drag`, then **Group** / `Ctrl/Cmd+G`, or right-click a node for **Group subtree in panel**. Ungrouping never deletes nodes.
+- **Selection toolbar**: select a node, panel or relationship for its actions, colours and line style at the top of the map.
+- **Touch**: tap to select, double-tap to edit or add a standalone node, drag to pan or move, pinch to zoom, long-press for the menu.
 
 Everything stays in the same Markdown file. Nodes that a relationship or panel points at get an invisible `<!-- id:n1 -->`; standalone nodes and the diagram sit in two comment-delimited blocks at the end of the file. A file that uses none of this is left exactly as it was.
 

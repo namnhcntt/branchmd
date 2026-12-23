@@ -90,6 +90,12 @@ export class MindMap {
   onFold: (node: ViewNode) => void = () => {}
   /** Room kept free at the top when fitting or revealing, for a toolbar drawn over the map. */
   topInset = 0
+  /** Told when what is selected or picked changes. */
+  onSelection: () => void = () => {}
+  /** A larger target for the connector on touch screens. */
+  private handleHit = el('circle', { class: 'handle-hit', r: 5.5, visibility: 'hidden' })
+  /** The relationship under the mouse. */
+  private hovered: string | null = null
   /** The pending repaint of a pan or zoom gesture. */
   private painting = 0
   private settling = 0
@@ -108,6 +114,14 @@ export class MindMap {
       else this.zoom(Math.exp(-event.deltaY * 0.01), event.clientX, event.clientY)
     }, { passive: false })
     new ResizeObserver(() => (this.area = null)).observe(container)
+    // A relationship's curve and label are drawn apart, and light up together.
+    this.svg.addEventListener('pointerover', (event) => {
+      if (event.pointerType === 'touch') return
+      const id = (event.target as Element).closest('[data-link]')?.getAttribute('data-link') ?? null
+      if (id === this.hovered) return
+      this.hovered = id
+      for (const g of this.scene.querySelectorAll('.relation')) g.classList.toggle('hover', g.getAttribute('data-link') === id)
+    })
   }
 
   private size(root: ViewNode, maxWidth: number): void {
@@ -167,17 +181,21 @@ export class MindMap {
             class: 'fold', cx: s === 1 ? x + node.w : x, cy: y + node.h, r: 5,
             stroke: node.color, fill: node.folded ? node.color : 'var(--orca-background, #fff)'
           })
-          circle.addEventListener('click', (event) => {
-            event.stopPropagation()
-            this.onFold(node)
-          })
-          group.append(circle)
+          // Set outward from the dot, away from the connector above it.
+          const hit = el('circle', { class: 'fold-hit', cx: s === 1 ? x + node.w + 3 : x - 3, cy: y + node.h + 6, r: 5 })
+          for (const target of [hit, circle]) {
+            target.addEventListener('click', (event) => {
+              event.stopPropagation()
+              this.onFold(node)
+            })
+          }
+          group.append(hit, circle)
         }
       }
       nodes.append(group)
       frames.set(node.key, { x, y, color: node.color, html: node.html, group, link })
     }
-    this.scene.replaceChildren(this.panelLayer, links, this.relationLayer, nodes, this.overlay, this.ghost, this.handle)
+    this.scene.replaceChildren(this.panelLayer, links, this.relationLayer, nodes, this.overlay, this.ghost, this.handleHit, this.handle)
     this.frames = frames
     this.decorate()
     this.animate(before, links, nodes)
@@ -283,14 +301,25 @@ export class MindMap {
       return g
     }))
     this.relationLayer.replaceChildren(...this.drawn.curves.map((curve) => {
-      const g = this.relation(curve.link, picked('link', curve.link.id))
-      g.append(el('path', { class: 'relation-hit', d: curve.d }), el('path', { class: 'relation-line', d: curve.d }))
+      const selected = picked('link', curve.link.id)
+      const g = this.relation(curve.link, selected)
+      g.append(el('path', { class: 'relation-hit', d: curve.d }), el('path', { class: 'relation-halo', d: curve.d }),
+        el('path', { class: 'relation-line', d: curve.d }))
       for (const d of curve.arrows) g.append(el('path', { class: 'relation-arrow', d }))
+      if (selected) {
+        for (const [cx, cy] of [curve.points[0]!, curve.points[3]!]) g.append(el('circle', { class: 'relation-anchor', cx, cy, r: 4 }))
+      }
       return g
     }))
     // Labels sit above the nodes, so a long one is never hidden.
-    this.overlay.replaceChildren(...this.drawn.curves.filter((c) => c.link.label).map((curve) => {
+    // A selected relationship without a label shows an empty pill, so it cannot be missed.
+    this.overlay.replaceChildren(...this.drawn.curves.filter((c) => c.link.label || picked('link', c.link.id)).map((curve) => {
       const g = this.relation(curve.link, picked('link', curve.link.id))
+      if (!curve.link.label) {
+        const [x, y] = curve.mid
+        g.append(el('rect', { class: 'pill empty', x: x - 11, y: y - 6, width: 22, height: 12, rx: 6 }))
+        return g
+      }
       const width = textWidth(curve.link.label) + 14
       const [x, y] = curve.mid
       g.append(el('rect', { class: 'pill', x: x - width / 2, y: y - 10, width, height: 20, rx: 10 }))
@@ -303,7 +332,8 @@ export class MindMap {
   }
 
   private relation(link: Link, selected: string): SVGGElement {
-    const g = el('g', { class: `relation${link.dashed ? ' dashed' : ''}${selected}`, 'data-link': link.id })
+    const hover = this.hovered === link.id ? ' hover' : ''
+    const g = el('g', { class: `relation${link.dashed ? ' dashed' : ''}${selected}${hover}`, 'data-link': link.id })
     if (link.color) g.style.setProperty('--tint', link.color)
     return g
   }
@@ -326,12 +356,16 @@ export class MindMap {
     const rect = target && this.rectOf(target)
     if (!rect) {
       this.handle.setAttribute('visibility', 'hidden')
+      this.handleHit.setAttribute('visibility', 'hidden')
       return
     }
     const left = 'node' in target! && this.placed.find((p) => p.node.id === target.node)?.side === -1
     this.handle.setAttribute('cx', String(left ? rect.x - 8 : rect.x + rect.w + 8))
     this.handle.setAttribute('cy', String('group' in target! ? rect.y + rect.h / 2 : rect.y - 1))
     this.handle.setAttribute('visibility', 'visible')
+    this.handleHit.setAttribute('visibility', 'visible')
+    this.handleHit.setAttribute('cx', this.handle.getAttribute('cx')!)
+    this.handleHit.setAttribute('cy', String(Number(this.handle.getAttribute('cy')) - ('group' in target! ? 0 : 7)))
   }
 
   get handleTarget(): Target | null {
@@ -362,6 +396,7 @@ export class MindMap {
       for (const g of this.scene.querySelectorAll('.node.marked')) g.classList.remove('marked')
     }
     this.decorate()
+    this.onSelection()
   }
 
   mark(ids: Iterable<string>): void {
@@ -369,6 +404,7 @@ export class MindMap {
     for (const group of this.scene.querySelectorAll('.node')) {
       group.classList.toggle('marked', this.marked.has(group.getAttribute('data-id') ?? ''))
     }
+    this.onSelection()
   }
 
   /** Everything drawn, with room around it. */
@@ -509,6 +545,7 @@ export class MindMap {
     for (const group of this.scene.querySelectorAll('.node')) {
       group.classList.toggle('selected', group.getAttribute('data-id') === id)
     }
+    this.onSelection()
   }
 
   /** Mark search results, now and after later renders. */
