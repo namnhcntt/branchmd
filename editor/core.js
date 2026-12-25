@@ -27943,8 +27943,12 @@ var DEFAULTS = {
   title: "",
   theme: ""
 };
-function readOptions(frontmatter) {
-  const options = { ...DEFAULTS };
+function namedLayout(frontmatter) {
+  const options = readOptions(frontmatter, "");
+  return options.layout;
+}
+function readOptions(frontmatter, layoutDefault = DEFAULTS.layout) {
+  const options = { ...DEFAULTS, layout: layoutDefault };
   let data;
   try {
     data = parse2(frontmatter.replace(/^\uFEFF?---[ \t]*/, "").replace(/(---|\.\.\.)\s*$/, ""));
@@ -28613,6 +28617,7 @@ export {
   metaComment,
   move,
   moveStep,
+  namedLayout,
   navigate,
   nodeAtLine,
   noteText,

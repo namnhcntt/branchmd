@@ -59,6 +59,11 @@ await send('Runtime.enable')
 await send('Emulation.setDeviceMetricsOverride', { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false })
 // Stands in for Orca: holds the document and records what the editor writes.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  if (sessionStorage.getItem('fresh')) {
+    // Runs after the page before has saved its view: the next file starts with nothing remembered.
+    sessionStorage.removeItem('fresh')
+    localStorage.clear()
+  }
   localStorage.setItem('mode', 'split')
   window.__saved = []
   window.orca = {
@@ -69,10 +74,10 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   }` })
 
 const url = `http://127.0.0.1:${server.address().port}/index.html`
-async function open(document) {
+async function open(document, { keep = false } = {}) {
   await send('Page.navigate', { url })
   await sleep(300)
-  await run(`sessionStorage.setItem('doc', ${JSON.stringify(document)}); window.__text = undefined`)
+  await run(`sessionStorage.setItem('doc', ${JSON.stringify(document)}); window.__text = undefined; ${keep ? '' : `sessionStorage.setItem('fresh', '1')`}`)
   await send('Page.reload')
   for (let i = 0; i < 50; i++) {
     await sleep(100)
@@ -594,6 +599,78 @@ try {
   }
   assert.equal(await text(), undefined)
   await send('Emulation.setTouchEmulationEnabled', { enabled: false })
+
+  // Switching the tab away tears the frame down; coming back makes it again.
+  const remount = async () => open(await text() ?? await run(`sessionStorage.getItem('doc')`), { keep: true })
+  const shown = async () => ({
+    layout: await run(`document.querySelector('#layout').textContent`),
+    theme: await run(`document.querySelector('#stage').dataset.theme`),
+    mode: await run(`document.querySelector('#app').dataset.mode`),
+    left: await count('.node.left'),
+    nodes: await count('.node:not(.ghost)'),
+    view: await view()
+  })
+  const same = (a, b, why) => {
+    const { view: x, ...rest } = a
+    const { view: y, ...other } = b
+    assert.deepEqual(rest, other, why)
+    for (const part of ['x', 'y', 'k']) assert.ok(Math.abs(x[part] - y[part]) < 1, `${why}: ${part} ${x[part]} / ${y[part]}`)
+  }
+  for (const mode of ['split', 'map']) {
+    await open(PLAIN)
+    const fitted = await shown()
+    assert.equal(fitted.layout, 'Two-sided')
+    await button(`mode-${mode}`)
+    await button('layout')
+    await run(`document.querySelector('[data-action="theme-neon"]').click()`)
+    await settle()
+    await run(`(${NODE('Share')}).closest('.node').querySelector('.fold').dispatchEvent(new MouseEvent('click', { bubbles: true }))`)
+    await settle()
+    await button('zoom-in')
+    await button('zoom-in')
+    const map = await box(`document.querySelector('.mindmap')`)
+    await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: map.x + map.w / 2, y: map.y + map.h / 2, deltaX: 90, deltaY: -60 })
+    await settle()
+    const left = await shown()
+    assert.deepEqual([left.layout, left.theme, left.mode, left.left], ['One-sided', 'neon', mode, 0])
+    assert.ok(left.nodes < fitted.nodes, 'a branch is folded')
+    const written = await text()
+    await remount()
+    same(await shown(), left, `remount in ${mode}`)
+    assert.equal(await text(), undefined, 'coming back writes nothing to the file')
+    await remount()
+    same(await shown(), left, `second remount in ${mode}`)
+    // Hidden without being torn down: no size meanwhile, and the same view after.
+    await run(`document.querySelector('#app').style.display = 'none'`)
+    await settle()
+    await run(`document.querySelector('#app').style.display = ''`)
+    await settle()
+    same(await shown(), left, `hidden and shown in ${mode}`)
+    // The file changed while the tab was away.
+    await open(written.replace('- Tags\n', '- Tags\n- Labels\n'), { keep: true })
+    const changed = await shown()
+    assert.deepEqual([changed.layout, changed.mode], ['One-sided', mode], 'changed elsewhere')
+    assert.ok(Math.abs(changed.view.k - left.view.k) < 0.01)
+    // Another file is not given this one's view.
+    await open('# Other\n\n## One\n\n## Two\n', { keep: true })
+    assert.equal((await shown()).layout, 'Two-sided')
+    // A layout the file comes to name wins over the earlier pick, and the other way round.
+    await open(written, { keep: true })
+    assert.equal((await shown()).layout, 'One-sided')
+    await run(`window.__replace(${JSON.stringify(written.replace('branchmd:\n', 'branchmd:\n  layout: two-sided\n'))})`)
+    await settle()
+    assert.equal((await shown()).layout, 'Two-sided', 'the file says so')
+  }
+  // The Markdown pane alone, and a map left fitted, also come back as they were.
+  await open(PLAIN)
+  await button('mode-markdown')
+  await remount()
+  assert.equal(await run(`document.querySelector('#app').dataset.mode`), 'markdown')
+  await button('mode-split')
+  await settle()
+  const whole = await shown()
+  await remount()
+  same(await shown(), whole, 'fitted map')
 
   assert.deepEqual(errors, [])
   console.log('interaction: all checks passed')

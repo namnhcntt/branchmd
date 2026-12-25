@@ -88,6 +88,8 @@ export class MindMap {
   private activeMatch: string | null = null
   private container: HTMLElement
   onFold: (node: ViewNode) => void = () => {}
+  /** Told when the map is panned, zoomed or fitted. */
+  onView: () => void = () => {}
   /** Room kept free at the top when fitting or revealing, for a toolbar drawn over the map. */
   topInset = 0
   /** Told when what is selected or picked changes. */
@@ -439,6 +441,7 @@ export class MindMap {
 
   private moveView(next: { x: number; y: number; k: number }, smooth: boolean): void {
     this.view = next
+    this.onView()
     cancelAnimationFrame(this.painting)
     this.painting = 0
     const from = { ...this.shown }
@@ -465,6 +468,7 @@ export class MindMap {
   /** Follow a gesture: only the transform changes, at most once per frame. */
   private follow(next: { x: number; y: number; k: number }): void {
     this.view = next
+    this.onView()
     // CSS transitions would lag behind a moving map.
     if (!this.settling) this.svg.classList.add('moving')
     clearTimeout(this.settling)
@@ -533,6 +537,14 @@ export class MindMap {
     const height = box.height - this.topInset
     const k = Math.min(1.4, (box.width - 24) / b.width, (height - 24) / b.height)
     this.moveView({ k, x: box.width / 2 - (b.x + b.width / 2) * k, y: this.topInset + height / 2 - (b.y + b.height / 2) * k }, smooth)
+    return true
+  }
+
+  /** Show the map point `cx, cy` in the middle at zoom `k`. False while the map has no size. */
+  place({ cx, cy, k }: { cx: number; cy: number; k: number }): boolean {
+    const box = this.container.getBoundingClientRect()
+    if (!box.width || !box.height || !this.placed.length) return false
+    this.moveView({ k, x: box.width / 2 - cx * k, y: box.height / 2 - cy * k }, false)
     return true
   }
 

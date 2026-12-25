@@ -10,7 +10,7 @@ import { dropMode, foldToLevel, keyAction, navigate, SHORTCUTS, type DropMode } 
 import { joinLabel, PRIORITIES, splitLabel } from '../core/markers.ts'
 import { THEMES } from '../core/themes.ts'
 import { mergeText, textChange } from '../core/merge.ts'
-import { readOptions, type Layout, type MapOptions } from '../core/options.ts'
+import { namedLayout, readOptions, type Layout, type MapOptions } from '../core/options.ts'
 import { nodeAtLine, noteText, viewRoot, type Doc } from '../core/parse.ts'
 import type { Placed, ViewNode } from '../core/layout.ts'
 import { MindMap, type Chosen, type Extra, type Target } from './map.ts'
@@ -20,6 +20,7 @@ import { canvasSections, groupSections, linkSections, markerSections, menuSectio
 import { drawBar, groupItems, linkItems, nodeItems, type BarItem } from './bar.ts'
 import { popover } from './popover.ts'
 import { searchBar } from './search.ts'
+import { identity, viewStore, type View, type ViewState } from './view-state.ts'
 import { searchNodes } from '../core/search.ts'
 
 type Mode = 'split' | 'map' | 'markdown'
@@ -42,7 +43,7 @@ let doc: Doc
 let root: ViewNode
 let extra: Extra
 let options: MapOptions
-let layoutChoice: Layout | null = null
+let layoutChoice: ViewState['layout'] = null
 let fitted = false
 const folds = new Map<string, boolean>()
 const map = new MindMap(stage)
@@ -121,12 +122,12 @@ function schedule(): void {
 }
 
 const mode = () => (app.dataset.mode ?? 'split') as Mode
-const currentLayout = () => layoutChoice ?? options.layout
+const currentLayout = () => layoutChoice?.value ?? options.layout
 /** A choice made while the file is read-only, else the file's, else the last one picked. */
-let themeChoice: string | null = null
+let themeChoice: ViewState['theme'] = null
 // Read once: an undone pick must not come back from what it just stored.
 let remembered = localStorage.getItem('theme') || 'auto'
-const currentTheme = () => themeChoice ?? (options.theme || remembered)
+const currentTheme = () => themeChoice?.value ?? (options.theme || remembered)
 
 function chooseTheme(id: string): void {
   localStorage.setItem('theme', id)
@@ -136,7 +137,7 @@ function chooseTheme(id: string): void {
   // `auto` is the default, so it needs no line in the file.
   if (!session.readOnly) apply((s) => d.edit(s, '0', (part) => ops.setTheme(part, line)))
   // Read-only, or a frontmatter this cannot edit: still show the pick.
-  if (session.readOnly || options.theme !== (line ?? '')) themeChoice = id
+  if (session.readOnly || options.theme !== (line ?? '')) themeChoice = { value: id, over: options.theme }
   draw()
 }
 
@@ -145,6 +146,9 @@ function draw(): void {
   model = d.readDiagram(text())
   doc = model.doc
   options = readOptions(doc.frontmatter)
+  // The file has come to say something else since the pick was made: the file wins.
+  if (layoutChoice && layoutChoice.over !== namedLayout(doc.frontmatter)) layoutChoice = null
+  if (themeChoice && themeChoice.over !== options.theme) themeChoice = null
   const theme = currentTheme()
   stage.dataset.theme = theme
   stage.classList.toggle('map-dark',
@@ -154,13 +158,14 @@ function draw(): void {
   }
   root = viewTree(doc, options, folds, theme)
   extra = viewExtra(model, options, folds, theme)
+  remember()
   if (mode() === 'markdown') return
   if (map.chosen && !(map.chosen.kind === 'link' ? model.data.links : model.data.groups).some((x) => x.id === map.chosen!.id)) {
     map.chosen = null
     map.selected = viewRoot(doc).id
   }
   map.render(root, currentLayout(), options.maxWidth, extra)
-  if (!fitted) fitted = map.fit(false)
+  if (!fitted) fitted = restoreView()
   // Undo, folding or an outside write can remove the selected node: keep the keyboard somewhere.
   let id = map.selected
   while (id && !find(id)) id = id.includes('.') ? id.slice(0, id.lastIndexOf('.')) : null
@@ -168,6 +173,81 @@ function draw(): void {
   search?.refresh()
   updateBar()
   $('layout').textContent = currentLayout() === 'right' ? 'One-sided' : 'Two-sided'
+}
+
+// ---- What survives the tab being switched away ---------------------------------
+
+const store = viewStore(localStorage)
+const fileIdentity = () => {
+  const top = viewRoot(doc)
+  return identity(text(), options.title || top.text, top.children.map((child) => child.text))
+}
+/** The view the person left the map at; null while it is just fitted to the window. */
+let kept: View | null = null
+let moved = false
+/** Fitting on our own is not something the person chose. */
+let fitting = false
+/** The map's last size on screen: a hidden tab has none. */
+let shownSize = { w: 0, h: 0 }
+let fileId = ''
+let saveDue = 0
+
+function snapshotView(): void {
+  if (!moved) return
+  const w = stage.clientWidth || shownSize.w
+  const h = stage.clientHeight || shownSize.h
+  if (!w || !h) return
+  const { x, y, k } = map.view
+  kept = { cx: (w / 2 - x) / k, cy: (h / 2 - y) / k, k }
+  moved = false
+}
+
+function restoreView(): boolean {
+  snapshotView()
+  fitting = true
+  const done = kept ? map.place(kept) : map.fit(false)
+  fitting = false
+  return done
+}
+
+function saveViewState(): void {
+  clearTimeout(saveDue)
+  saveDue = 0
+  if (!fileId) return
+  snapshotView()
+  store.save(fileId, fileIdentity(), {
+    mode: mode(), layout: layoutChoice, theme: themeChoice, remembered, folds: [...folds], view: kept
+  })
+}
+
+/** Once per burst of changes, so a wheel gesture does not write on every event. */
+function remember(): void {
+  saveDue ||= window.setTimeout(saveViewState, 120)
+}
+
+map.onView = () => {
+  if (fitting) return
+  moved = true
+  remember()
+}
+window.addEventListener('pagehide', saveViewState)
+window.addEventListener('blur', saveViewState)
+document.addEventListener('visibilitychange', saveViewState)
+
+function loadViewState(): ViewState['mode'] {
+  model = d.readDiagram(text())
+  doc = model.doc
+  options = readOptions(doc.frontmatter)
+  const { id, state } = store.load(fileIdentity())
+  fileId = id
+  layoutChoice = state.layout ?? null
+  themeChoice = state.theme ?? null
+  remembered = state.remembered ?? remembered
+  for (const [key, folded] of state.folds ?? []) folds.set(key, folded)
+  kept = state.view ?? null
+  const width = localStorage.getItem('source-width')
+  if (width) app.style.setProperty('--source-width', width)
+  return state.mode
 }
 
 function notify(message: string): void {
@@ -576,7 +656,7 @@ const actions: Record<string, () => void> = {
     map.fit()
   },
   layout: () => {
-    layoutChoice = currentLayout() === 'right' ? 'two-sided' : 'right'
+    layoutChoice = { value: currentLayout() === 'right' ? 'two-sided' : 'right', over: namedLayout(doc.frontmatter) }
     draw()
     map.fit()
   },
@@ -584,9 +664,9 @@ const actions: Record<string, () => void> = {
   'zoom-in': () => map.zoom(1.25),
   'zoom-out': () => map.zoom(0.8),
   help: () => (help.hidden = !help.hidden),
-  'mode-split': () => setMode('split'),
-  'mode-map': () => setMode('map'),
-  'mode-markdown': () => setMode('markdown'),
+  'mode-split': () => chooseMode('split'),
+  'mode-map': () => chooseMode('map'),
+  'mode-markdown': () => chooseMode('markdown'),
   'export-svg': () => save('svg', 'image/svg+xml', async () => toSvg(map).svg),
   'export-html': () => save('html', 'text/html', async () => toHtml(map, root, currentLayout(), options.maxWidth, title(), extra)),
   'export-png': () => save('png', 'image/png', () => toPng(map))
@@ -606,6 +686,14 @@ async function save(extension: string, mimeType: string, make: () => Promise<str
   } catch (error) {
     notify(`Export failed: ${(error as Error).message}`)
   }
+}
+
+/** A new pane arrangement fits the map afresh. */
+function chooseMode(next: Mode): void {
+  kept = null
+  moved = false
+  setMode(next)
+  remember()
 }
 
 function setMode(next: Mode): void {
@@ -1346,10 +1434,12 @@ splitter.addEventListener('pointermove', (event) => {
   if (!splitter.hasPointerCapture(event.pointerId)) return
   const share = Math.min(75, Math.max(15, (event.clientX / window.innerWidth) * 100))
   app.style.setProperty('--source-width', `${share}%`)
+  localStorage.setItem('source-width', `${share}%`)
 })
 
 let sized = stage.clientWidth
 new ResizeObserver(() => {
+  if (stage.clientWidth) shownSize = { w: stage.clientWidth, h: stage.clientHeight }
   if (!sized || !fitted) {
     fitted = false
     draw()
@@ -1374,7 +1464,8 @@ for (const [keys, does] of SHORTCUTS) {
   const row = $('shortcuts').appendChild(document.createElement('tr'))
   for (const cell of [keys, does]) row.appendChild(document.createElement('td')).textContent = cell
 }
-setMode((localStorage.getItem('mode') as Mode | null) ?? 'split')
+const savedMode = loadViewState()
+setMode(savedMode ?? (localStorage.getItem('mode') as Mode | null) ?? 'split')
 draw()
 // Math fonts load on first use; measure again with them.
 document.fonts.addEventListener('loadingdone', () => {
