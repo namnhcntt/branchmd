@@ -5,8 +5,10 @@ import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/s
 import { EditorView, highlightActiveLine, keymap } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import * as ops from '../core/edit.ts'
+import type { TextSize } from '../core/meta.ts'
+import type { TextStyle } from '../core/typography.ts'
 import * as d from '../core/diagram.ts'
-import { dropMode, foldToLevel, keyAction, navigate, SHORTCUTS, type DropMode } from '../core/keys.ts'
+import { dropTarget, foldToLevel, keyAction, navigate, SHORTCUTS, type DropBox, type DropMode } from '../core/keys.ts'
 import { joinLabel, PRIORITIES, splitLabel } from '../core/markers.ts'
 import { THEMES } from '../core/themes.ts'
 import { mergeText, textChange } from '../core/merge.ts'
@@ -16,7 +18,7 @@ import type { Placed, ViewNode } from '../core/layout.ts'
 import { MindMap, type Chosen, type Extra, type Target } from './map.ts'
 import { viewExtra, viewTree } from './view-tree.ts'
 import { toHtml, toPng, toSvg } from './export.ts'
-import { canvasSections, groupSections, linkSections, markerSections, menuSections, openMenu, type Section } from './menu.ts'
+import { canvasSections, groupSections, linkSections, markerSections, menuSections, openMenu, textColorSections, textSizeSections, type Section } from './menu.ts'
 import { drawBar, groupItems, linkItems, nodeItems, type BarItem } from './bar.ts'
 import { popover } from './popover.ts'
 import { searchBar } from './search.ts'
@@ -629,6 +631,8 @@ const actions: Record<string, () => void> = {
     if (map.selected && startRename(map.selected)) input.setSelectionRange(input.value.length, input.value.length)
   },
   callout: () => editBlock(map.selected, 'callout'),
+  bold: withSelection((s, id) => ops.toggleTextStyle(s, id, 'bold')),
+  italic: withSelection((s, id) => ops.toggleTextStyle(s, id, 'italic')),
   undo: () => { undo(editor); draw() },
   redo: () => { redo(editor); draw() },
   fold: () => {
@@ -751,7 +755,7 @@ stage.addEventListener('keydown', (event) => {
       map.choose(null)
       return select(viewRoot(doc).id)
     }
-    if (['type', 'child', 'sibling', 'sibling-above', 'parent', 'up', 'down', 'indent', 'outdent', 'check', 'note', 'callout', 'fold', 'menu'].includes(action) || action.startsWith('priority-')) {
+    if (['type', 'child', 'sibling', 'sibling-above', 'parent', 'up', 'down', 'indent', 'outdent', 'check', 'note', 'callout', 'fold', 'menu', 'bold', 'italic'].includes(action) || action.startsWith('priority-')) {
       event.preventDefault()
       if (action === 'sibling') renameChosen()
       return
@@ -845,6 +849,10 @@ const commands: Record<string, (s: string, id: string, value: string) => ops.Edi
   flag: (s, id, value) => d.edit(s, id, (p, i) => ops.setFlag(p, i, value || null)),
   icon: (s, id, value) => d.edit(s, id, (p, i) => ops.toggleIcon(p, i, value)),
   color: (s, id, value) => d.edit(s, id, (p, i) => ops.setColor(p, i, value || null)),
+  type: (s, id, value) => d.edit(s, id, (p, i) => ops.toggleTextStyle(p, i, value as TextStyle)),
+  fg: (s, id, value) => d.edit(s, id, (p, i) => ops.setTextColor(p, i, value || null)),
+  // The normal size needs nothing written.
+  size: (s, id, value) => d.edit(s, id, (p, i) => ops.setTextSize(p, i, value === 'md' ? null : (value as TextSize))),
   'clear-icons': (s, id) => d.edit(s, id, ops.clearIcons)
 }
 
@@ -960,14 +968,15 @@ bar.addEventListener('click', (event) => {
   if (!button || button.disabled) return
   const command = button.dataset.command!
   finishRename()
-  if (command === 'markers') {
+  const picker = { markers: markerSections, 'text-color': textColorSections, 'text-size': textSizeSections }[command]
+  if (picker) {
     const id = barTarget()
     const node = id ? model.nodes.get(id) : null
     if (!id || !node) return
     select(id)
     menuFor = id
     const at = button.getBoundingClientRect()
-    return openMenu(menu, markerSections(node, session.readOnly), at.left, at.bottom + 4)
+    return openMenu(menu, picker(node, session.readOnly), at.left, at.bottom + 4)
   }
   runCommand(command, map.chosen ? '' : barTarget() ?? '')
   // Editors that opened keep the focus; otherwise it goes back to the map.
@@ -1209,6 +1218,7 @@ const DROP_LABELS: Record<DropMode, string> = {
 function clearDrop(): void {
   drop = null
   dropLabel.hidden = true
+  map.insertion(null)
   map.svg.querySelectorAll('.drop-child, .drop-before, .drop-after, .drop-merge').forEach((n) =>
     n.classList.remove('drop-child', 'drop-before', 'drop-after', 'drop-merge'))
 }
@@ -1217,15 +1227,26 @@ function clearDrop(): void {
 function aim(alt: boolean): void {
   clearDrop()
   if (!drag?.moved || drag.kind !== 'node' || drag.home || !drag.id || session.readOnly) return
-  const over = document.elementFromPoint(pointer.x, pointer.y)?.closest('.node')
-  const id = over?.getAttribute('data-id')
-  if (!over || !id || id === drag.id || id.startsWith(`${drag.id}.`)) return
-  if (d.isFloating(id) !== d.isFloating(drag.id)) return
-  const box = over.querySelector('.hit')!.getBoundingClientRect()
-  const centre = id === viewRoot(doc).id || d.isFloatingRoot(id)
-  const position = dropMode((pointer.y - box.top) / box.height, alt, centre)
-  drop = { id, position }
-  over.classList.add(`drop-${position}`)
+  const source = drag.id
+  const at = toMap(pointer.x, pointer.y)
+  const moving = (id: string) => id === source || id.startsWith(`${source}.`)
+  // Over itself nothing moves.
+  if (map.placed.some((p) => moving(p.node.id) && at.x >= p.x && at.x <= p.x + p.node.w && at.y >= p.y && at.y <= p.y + p.node.h)) return
+  const centre = viewRoot(doc).id
+  const type = model.nodes.get(source)?.type
+  const boxes: DropBox[] = map.placed
+    .filter((p) => !moving(p.node.id) && d.isFloating(p.node.id) === d.isFloating(source))
+    .map((p) => ({
+      id: p.node.id, parent: p.parent?.node.id ?? null, side: p.side, x: p.x, y: p.y, w: p.node.w, h: p.node.h,
+      // A heading sits only beside headings, and nothing else beside one.
+      sibling: p.node.id !== centre && !d.isFloatingRoot(p.node.id) && (model.nodes.get(p.node.id)?.type === 'heading') === (type === 'heading')
+    }))
+  const found = dropTarget(boxes, at.x, at.y, alt)
+  if (!found) return
+  const { id, position } = found
+  drop = found
+  map.svg.querySelector(`.node[data-id="${id}"]`)?.classList.add(`drop-${position}`)
+  if (position === 'before' || position === 'after') map.insertion({ id, position })
   dropLabel.textContent = position === 'merge' ? DROP_LABELS.merge : `${DROP_LABELS[position]} · hold Alt to merge`
   dropLabel.hidden = false
   dropLabel.style.left = `${Math.min(pointer.x + 14, window.innerWidth - dropLabel.offsetWidth - 4)}px`

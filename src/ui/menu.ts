@@ -1,6 +1,8 @@
 import type { Group, Link } from '../core/diagram.ts'
 import { FLAGS, ICONS, PRIORITIES, splitLabel } from '../core/markers.ts'
+import { TEXT_SIZES } from '../core/meta.ts'
 import type { MapNode } from '../core/parse.ts'
+import { textStyles, type TextStyle } from '../core/typography.ts'
 import { BRANCH_COLORS } from '../core/themes.ts'
 
 export interface MenuEntry {
@@ -10,11 +12,28 @@ export interface MenuEntry {
   title?: string
   disabled?: boolean
   pressed?: boolean
+  /** A line of this colour under the label; null is the text's own. */
+  tint?: string | null
   /** Shown as a colour dot instead of a label. */
   swatch?: string
 }
 
 export type Section = { heading?: string; grid?: boolean; entries: MenuEntry[] }
+
+export const STYLES: { style: TextStyle; label: string; title: string }[] = [
+  { style: 'bold', label: 'B', title: 'Bold (Ctrl/Cmd+B)' },
+  { style: 'italic', label: 'I', title: 'Italic (Ctrl/Cmd+I)' },
+  { style: 'strike', label: 'S', title: 'Strikethrough' }
+]
+export const SIZES = [
+  { size: 'sm', label: 'S', title: 'Small text' },
+  { size: 'md', label: 'M', title: 'Normal text' },
+  { size: TEXT_SIZES[1], label: 'L', title: 'Large text' },
+  { size: TEXT_SIZES[2], label: 'XL', title: 'Extra large text' }
+]
+
+/** The toggle states of a node's title, past its flag, icons and number. */
+export const titleStyles = (node: MapNode) => textStyles(splitLabel(node.text, node.type === 'heading').rest.trim())
 
 /** What the node's right-click menu offers. */
 export function menuSections(node: MapNode, folded: boolean, readOnly: boolean): Section[] {
@@ -53,6 +72,11 @@ export function menuSections(node: MapNode, folded: boolean, readOnly: boolean):
       edit({ command: 'number', label: 'Number children (1, 2, 3)' }, numberable),
       edit({ command: 'unnumber', label: 'Unnumber children' }, numberable)
     ] },
+    { heading: 'Text', grid: true, entries: [
+      ...STYLES.map((s) => edit({ command: `type:${s.style}`, label: s.label, title: s.title, pressed: labelled && titleStyles(node)[s.style] }, labelled && !!node.text))
+    ] },
+    ...textSizeSections(node, readOnly),
+    ...textColorSections(node, readOnly),
     { heading: 'Branch color', grid: true, entries: BRANCH_COLORS.map((c) => edit(
       { command: `color:${c.color}`, label: '', title: c.name, swatch: c.color, pressed: node.color === c.color },
       labelled && !!node.text)) },
@@ -64,6 +88,21 @@ export function menuSections(node: MapNode, folded: boolean, readOnly: boolean):
       ...ICONS.map((i) => icon('icon', i.icon, i.name, label.icons.includes(i.icon)))
     ] },
     { entries: [edit({ command: 'clear-icons', label: 'Clear icons' }, labelled && (!!label.priority || label.icons.length > 0))] }
+  ]
+}
+
+export function textSizeSections(node: MapNode, readOnly: boolean): Section[] {
+  const off = readOnly || (node.type !== 'heading' && node.type !== 'item') || !node.text
+  return [{ heading: 'Text size', grid: true, entries: SIZES.map((s) => (
+    { command: `size:${s.size}`, label: s.label, title: s.title, pressed: (node.size ?? 'md') === s.size, disabled: off })) }]
+}
+
+export function textColorSections(node: MapNode, readOnly: boolean): Section[] {
+  const off = readOnly || (node.type !== 'heading' && node.type !== 'item') || !node.text
+  return [
+    { heading: 'Text color', grid: true, entries: BRANCH_COLORS.map((c) => (
+      { command: `fg:${c.color}`, label: '', title: c.name, swatch: c.color, pressed: node.fg === c.color, disabled: off })) },
+    { entries: [{ command: 'fg:', label: 'Reset text color', disabled: off || !node.fg }] }
   ]
 }
 

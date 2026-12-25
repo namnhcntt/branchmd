@@ -80,6 +80,7 @@ export class MindMap {
   private handle = el('circle', { class: 'handle', r: 5.5, visibility: 'hidden' })
   private ghost = el('path', { class: 'preview', d: '' })
   private handleAt: Target | null = null
+  private insertMark = el('g', { class: 'insert-mark' })
   private drawn: ReturnType<typeof shapes> = { panels: [], curves: [] }
   chosen: Chosen | null = null
   /** Nodes picked together, for grouping. */
@@ -197,7 +198,7 @@ export class MindMap {
       nodes.append(group)
       frames.set(node.key, { x, y, color: node.color, html: node.html, group, link })
     }
-    this.scene.replaceChildren(this.panelLayer, links, this.relationLayer, nodes, this.overlay, this.ghost, this.handleHit, this.handle)
+    this.scene.replaceChildren(this.panelLayer, links, this.relationLayer, nodes, this.overlay, this.ghost, this.insertMark, this.handleHit, this.handle)
     this.frames = frames
     this.decorate()
     this.animate(before, links, nodes)
@@ -388,6 +389,16 @@ export class MindMap {
     const [x2, y2] = [b.x + (Array.isArray(to) || b.x >= x1 ? 0 : b.w), b.y + b.h / 2]
     const mid = (x1 + x2) / 2
     this.ghost.setAttribute('d', `M${x1},${y1}C${mid},${y1} ${mid},${y2} ${x2},${y2}`)
+  }
+
+  /** The line showing where a dropped node lands among its siblings; null takes it away. */
+  insertion(at: { id: string; position: 'before' | 'after' } | null): void {
+    const item = at && this.placed.find((p) => p.node.id === at.id)
+    if (!item) return this.insertMark.replaceChildren()
+    const y = at!.position === 'before' ? item.y - 5 : item.y + item.node.h + 5
+    const [from, to] = [item.x - 4, item.x + item.node.w + 4]
+    // The dot sits at the end the branch comes from.
+    this.insertMark.replaceChildren(el('line', { x1: from, y1: y, x2: to, y2: y }), el('circle', { cx: item.side === -1 ? to : from, cy: y, r: 4 }))
   }
 
   choose(chosen: Chosen | null): void {

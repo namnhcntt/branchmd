@@ -30,7 +30,7 @@ export function toSvg(map: MindMap): { svg: string; width: number; height: numbe
   svg.setAttribute('height', String(Math.ceil(box.height)))
   svg.classList.toggle('map-dark', map.svg.parentElement!.classList.contains('map-dark'))
   svg.querySelector('g')!.removeAttribute('transform')
-  svg.querySelectorAll('.handle, .handle-hit, .fold-hit, .preview, .relation-hit, .relation-halo, .relation-anchor, .pill.empty').forEach((n) => n.remove())
+  svg.querySelectorAll('.handle, .handle-hit, .fold-hit, .preview, .relation-hit, .relation-halo, .relation-anchor, .pill.empty, .insert-mark').forEach((n) => n.remove())
   svg.classList.remove('moving')
   svg.querySelectorAll('.hover').forEach((n) => n.classList.remove('hover'))
   svg.querySelectorAll('.selected, .marked, .match, .match-active, .drop-link').forEach((n) => n.classList.remove('selected', 'marked', 'match', 'match-active', 'drop-link'))

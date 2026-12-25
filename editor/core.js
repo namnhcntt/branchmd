@@ -20181,7 +20181,8 @@ var md = new MarkdownItCallable({ html: false, linkify: true }).use(plugin, math
 var blockMd = new MarkdownItCallable({ html: true }).use(plugin, math);
 
 // src/core/meta.ts
-var TOKEN = "(?:color:[ \\t]*#[0-9a-fA-F]{3,8}|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)";
+var TEXT_SIZES = ["sm", "lg", "xl"];
+var TOKEN = "(?:(?:color|fg):[ \\t]*#[0-9a-fA-F]{3,8}|size:[ \\t]*(?:sm|lg|xl)|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)";
 var COMMENT = `[ \\t]*<!--[ \\t]*${TOKEN}(?:[ \\t]+${TOKEN})*[ \\t]*-->`;
 var META_AT_END = new RegExp(`(?:${COMMENT})+(?=[ \\t]*$)`);
 var META_ANYWHERE = new RegExp(COMMENT, "g");
@@ -20192,13 +20193,16 @@ function splitMeta(text2) {
   return {
     text: found ? text2.slice(0, found.index).trimEnd() : text2,
     color: /color:[ \t]*(#[0-9a-fA-F]{3,8})/.exec(tail)?.[1] ?? null,
+    fg: /fg:[ \t]*(#[0-9a-fA-F]{3,8})/.exec(tail)?.[1] ?? null,
+    size: /size:[ \t]*(sm|lg|xl)/.exec(tail)?.[1] ?? null,
     uid: /id:[ \t]*([A-Za-z0-9_-]+)/.exec(tail)?.[1] ?? null,
     pos: pos ? [Number(pos[1]), Number(pos[2])] : null
   };
 }
-function metaComment({ color, uid, pos }) {
+function metaComment({ color, fg, size, uid, pos }) {
+  const look = [color && `color:${color}`, fg && `fg:${fg}`, size && `size:${size}`].filter(Boolean).join(" ");
   const own = [pos && `floating:${pos[0]},${pos[1]}`, uid && `id:${uid}`].filter(Boolean).join(" ");
-  return (color ? ` <!-- color:${color} -->` : "") + (own ? ` <!-- ${own} -->` : "");
+  return (look ? ` <!-- ${look} -->` : "") + (own ? ` <!-- ${own} -->` : "");
 }
 
 // src/core/parse.ts
@@ -20238,6 +20242,8 @@ function makeNode(type, start, end, parent) {
     text: "",
     checked: null,
     color: null,
+    fg: null,
+    size: null,
     uid: null,
     pos: null,
     notes: [],
@@ -20332,6 +20338,8 @@ function parse(source) {
       const meta = splitMeta(node.text);
       node.text = meta.text;
       node.color = meta.color;
+      node.fg = meta.fg;
+      node.size = meta.size;
       node.uid = meta.uid;
       node.pos = meta.pos;
     }
@@ -20387,6 +20395,45 @@ var BRANCH_COLORS = [
   { color: "#7b4dff", name: "Violet" },
   { color: "#f032e6", name: "Magenta" }
 ];
+
+// src/core/typography.ts
+var inside = (text2, mark2) => {
+  if (text2.length <= mark2.length * 2 || !text2.startsWith(mark2) || !text2.endsWith(mark2)) return null;
+  const inner = text2.slice(mark2.length, -mark2.length);
+  if (/^\s|\s$|\\$/.test(inner)) return null;
+  const rest = mark2.length === 1 ? inner.replaceAll(mark2 + mark2, "") : inner;
+  return rest.includes(mark2) ? null : inner;
+};
+var MARKS = [["strike", ["~~"]], ["bold", ["**", "__"]], ["italic", ["*", "_"]]];
+function textStyles(text2) {
+  const found = { bold: false, italic: false, strike: false, inner: text2 };
+  for (let again = true; again; ) {
+    again = false;
+    for (const [style, marks] of MARKS) {
+      for (const mark2 of marks) {
+        const inner = found[style] ? null : inside(found.inner, mark2);
+        if (inner === null) continue;
+        found[style] = again = true;
+        found.inner = inner;
+      }
+    }
+  }
+  return found;
+}
+var PAIRS = {
+  bold: /\*\*(?!\s)([^*]+?)(?<![\s\\])\*\*/g,
+  italic: /(?<![*\\])\*(?![*\s])([^*]+?)(?<![\s\\*])\*(?!\*)/g,
+  strike: /~~(?!\s)([^~]+?)(?<![\s\\])~~/g
+};
+function toggleStyle(text2, style) {
+  const { inner, ...on } = textStyles(text2);
+  on[style] = !on[style];
+  let next = on[style] && !inner.includes("`") ? inner.replace(PAIRS[style], "$1") : inner;
+  if (on.italic) next = `*${next}*`;
+  if (on.bold) next = `**${next}**`;
+  if (on.strike) next = `~~${next}~~`;
+  return next;
+}
 
 // node_modules/yaml/browser/dist/nodes/identity.js
 var ALIAS = /* @__PURE__ */ Symbol.for("yaml.alias");
@@ -26720,6 +26767,8 @@ function shapeOf(node, marked) {
     text: node.type === "code" || node.type === "table" || node.type === "math" ? node.text.split(/\r?\n|\r/).map((l) => l.trim()).join("\n").trim() : node.text.trim(),
     checked: node.checked,
     color: node.color,
+    fg: node.fg,
+    size: node.size,
     uid: node.uid,
     pos: node.pos?.join() ?? "",
     mark: node === marked,
@@ -26732,6 +26781,8 @@ var bare2 = (shape) => [
   shape.text,
   shape.checked,
   shape.color,
+  shape.fg,
+  shape.size,
   shape.uid,
   shape.pos,
   shape.children.map(bare2)
@@ -26807,7 +26858,7 @@ function rename(source, id, label) {
   }
   const expected = shapeOf(doc.root, node);
   shapeAt(expected, id).text = text2;
-  if (!text2) shapeAt(expected, id).color = null;
+  if (!text2) Object.assign(shapeAt(expected, id), { color: null, fg: null, size: null });
   return verify(doc, lines, expected);
 }
 function toggleCheck(source, id) {
@@ -26879,6 +26930,8 @@ var blank = (type, level, text2) => ({
   text: text2,
   checked: null,
   color: null,
+  fg: null,
+  size: null,
   uid: null,
   pos: "",
   children: [],
@@ -27304,12 +27357,14 @@ function merge2(source, id, targetId) {
   const box = found.type === "item" && found.checked === null && node.checked !== null && found.textStart === found.start;
   const closing = atx ? /[ \t]+#+[ \t]*$/.exec(body)?.[0] ?? "" : "";
   const color = text2 ? target.color ?? node.color : null;
+  const fg = text2 ? target.fg ?? node.fg : null;
+  const size = text2 ? target.size ?? node.size : null;
   const uid = text2 ? target.uid ?? node.uid : null;
   const count = found.type === "heading" ? atx ? 1 : found.textEnd - found.textStart - 1 : Math.max(1, found.textEnd - found.textStart);
   lines.splice(
     found.textStart,
     count,
-    prefix + (box ? `[${node.checked ? "x" : " "}] ` : "") + text2 + metaComment({ color, uid, pos: target.pos }) + closing + first.slice(body.length)
+    prefix + (box ? `[${node.checked ? "x" : " "}] ` : "") + text2 + metaComment({ color, fg, size, uid, pos: target.pos }) + closing + first.slice(body.length)
   );
   const expected = shapeOf(doc.root, target);
   const to = shapeAt(expected, targetId);
@@ -27326,6 +27381,8 @@ function merge2(source, id, targetId) {
   to.children = [...mine, ...theirs, ...mySubs, ...theirSubs];
   to.text = text2;
   to.color = color;
+  to.fg = fg;
+  to.size = size;
   to.uid = uid;
   if (box) to.checked = node.checked;
   const result = verify(doc, lines, expected);
@@ -27356,7 +27413,7 @@ function setMeta(source, id, patch) {
   const node = get(doc, id);
   if (!isContainer(node) || !node.text) throw new EditRefused("Only headings and list items with a title can carry that");
   labelColumn(doc, node);
-  const meta = { color: node.color, uid: node.uid, pos: node.pos, ...patch };
+  const meta = { color: node.color, fg: node.fg, size: node.size, uid: node.uid, pos: node.pos, ...patch };
   const atx = node.type === "heading" && isAtx(doc.lines[node.textStart]);
   const at = atx ? node.textStart : node.textEnd - (node.type === "heading" ? 2 : 1);
   const lines = [...doc.lines];
@@ -27368,6 +27425,8 @@ function setMeta(source, id, patch) {
   const expected = shapeOf(doc.root, node);
   const shape = shapeAt(expected, id);
   shape.color = meta.color;
+  shape.fg = meta.fg;
+  shape.size = meta.size;
   shape.uid = meta.uid;
   shape.pos = meta.pos?.join() ?? "";
   return verify(doc, lines, expected);
@@ -27375,6 +27434,28 @@ function setMeta(source, id, patch) {
 function setColor(source, id, color) {
   if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused("Unknown colour");
   return setMeta(source, id, { color });
+}
+function setTextColor(source, id, fg) {
+  if (fg && !/^#[0-9a-fA-F]{3,8}$/.test(fg)) throw new EditRefused("Unknown colour");
+  return setMeta(source, id, { fg });
+}
+function setTextSize(source, id, size) {
+  if (size && !TEXT_SIZES.includes(size)) throw new EditRefused("Unknown size");
+  return setMeta(source, id, { size });
+}
+function toggleTextStyle(source, id, style) {
+  const node = get(parse(source), id);
+  if (isContainer(node) && node.textEnd - node.textStart > (node.type === "heading" && !isAtx(parse(source).lines[node.textStart]) ? 2 : 1)) {
+    throw new EditRefused("Format a title of several lines in the Markdown pane");
+  }
+  return mark(source, id, (label) => {
+    const tail = /(?:[ \t]*<!--(?:(?!-->).)*-->|[ \t]+#+(?=[ \t]*$)|[ \t]+|\\)*$/.exec(label.rest)[0];
+    const core = label.rest.slice(0, label.rest.length - tail.length);
+    if (!core) throw new EditRefused("This node has no text to format");
+    const next = toggleStyle(core, style);
+    if (textStyles(next)[style] === textStyles(core)[style]) throw new EditRefused("Format this title in the Markdown pane");
+    label.rest = next + tail;
+  });
 }
 function sameData(a, b) {
   if (a === b || Object.is(a, b)) return true;
@@ -27993,6 +28074,7 @@ var SHORTCUTS = [
   ["Alt+Shift+0, Alt+Shift+1…5", "Fold to level 1, expand to level 1…5"],
   ["Ctrl/Cmd+Shift+1…5", "Toggle priority 1️⃣…5️⃣"],
   ["Ctrl/Cmd+Shift+X", "Toggle checkbox"],
+  ["Ctrl/Cmd+B / I", "Bold / italic"],
   ["Right-click", "Menu for a node, panel, relationship or the canvas"],
   ["Ctrl/Cmd+L, or drag the dot", "Add a relationship"],
   ["Shift/Cmd+click, Shift+drag", "Pick several nodes"],
@@ -28022,6 +28104,8 @@ function keyAction(event, left = false) {
     if (shiftKey && letter === "m") return "menu";
     if (shiftKey && letter === "x") return "check";
     if (!shiftKey && letter === "t") return "note";
+    if (!shiftKey && letter === "b") return "bold";
+    if (!shiftKey && letter === "i") return "italic";
     if (!shiftKey && letter === "l") return "link";
     if (!shiftKey && letter === "g") return "group";
     if (!shiftKey && letter === "f") return "search";
@@ -28076,7 +28160,42 @@ function foldToLevel(root, level) {
 }
 function dropMode(at, alt, centre2) {
   if (alt) return "merge";
-  return centre2 ? "child" : at < 0.28 ? "before" : at > 0.72 ? "after" : "child";
+  return centre2 ? "child" : at < 0.33 ? "before" : at > 0.67 ? "after" : "child";
+}
+var EDGE = 16;
+var BESIDE = 24;
+function dropTarget(boxes, x, y, alt) {
+  const on = boxes.find((b) => x >= b.x - 2 && x <= b.x + b.w + 2 && y >= b.y - 1 && y <= b.y + b.h + 1);
+  if (on) return { id: on.id, position: dropMode((y - on.y) / on.h, alt, !on.sibling) };
+  if (alt) return null;
+  const families = /* @__PURE__ */ new Map();
+  for (const box of boxes) {
+    if (!box.sibling) continue;
+    const key = `${box.parent}|${box.side}`;
+    families.set(key, [...families.get(key) ?? [], box]);
+  }
+  let best = null;
+  let nearest = Infinity;
+  for (const family of families.values()) {
+    family.sort((a, b) => a.y - b.y);
+    for (let i = 0; i <= family.length; i++) {
+      const above = family[i - 1];
+      const below = family[i];
+      const top = above ? above.y + above.h : below.y - EDGE;
+      const bottom = below ? below.y : above.y + above.h + EDGE;
+      if (y < top || y > bottom) continue;
+      const near = [above, below].filter((b) => !!b);
+      const left = Math.min(...near.map((b) => b.x));
+      const right = Math.max(...near.map((b) => b.x + b.w));
+      const beside = Math.max(0, left - x, x - right);
+      if (beside > BESIDE) continue;
+      const off = beside + Math.min(y - top, bottom - y);
+      if (off >= nearest) continue;
+      nearest = off;
+      best = above && (!below || y - top < bottom - y) ? { id: above.id, position: "after" } : { id: below.id, position: "before" };
+    }
+  }
+  return best;
 }
 
 // src/core/search.ts
@@ -28589,6 +28708,7 @@ export {
   PANEL_TITLE,
   PRIORITIES,
   SHORTCUTS,
+  TEXT_SIZES,
   THEMES,
   addChild,
   addSibling,
@@ -28601,6 +28721,7 @@ export {
   columns,
   diagram_exports as diagram,
   dropMode,
+  dropTarget,
   foldToLevel,
   indentNode,
   isBlank,
@@ -28634,6 +28755,8 @@ export {
   setFlag,
   setMeta,
   setNote,
+  setTextColor,
+  setTextSize,
   setTheme,
   shapes,
   splitBranches,
@@ -28641,9 +28764,12 @@ export {
   splitLines,
   splitMeta,
   textChange,
+  textStyles,
   themeById,
   toggleCheck,
   toggleIcon,
+  toggleStyle,
+  toggleTextStyle,
   union,
   unnumberChildren,
   viewRoot,

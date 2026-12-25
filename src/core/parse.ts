@@ -1,5 +1,5 @@
 import { blockMd } from './md.ts'
-import { splitMeta } from './meta.ts'
+import { splitMeta, type TextSize } from './meta.ts'
 
 export type NodeType = 'root' | 'heading' | 'item' | 'code' | 'table' | 'math'
 
@@ -33,6 +33,8 @@ export interface MapNode {
   checked: boolean | null
   /** The branch colour written after the label, which `text` leaves out. */
   color: string | null
+  fg: string | null
+  size: TextSize | null
   /** The stable id and standalone position, also written after the label. */
   uid: string | null
   pos: [number, number] | null
@@ -85,7 +87,7 @@ function frontmatterEnd(lines: string[]): number {
 
 function makeNode(type: NodeType, start: number, end: number, parent: MapNode | null): MapNode {
   return {
-    id: '', type, level: 0, start, end, textStart: start, textEnd: end, text: '', checked: null, color: null, uid: null, pos: null, notes: [], callouts: [],
+    id: '', type, level: 0, start, end, textStart: start, textEnd: end, text: '', checked: null, color: null, fg: null, size: null, uid: null, pos: null, notes: [], callouts: [],
     indent: 0, contentCol: 0, marker: '', children: [], parent
   }
 }
@@ -182,6 +184,8 @@ export function parse(source: string): Doc {
       const meta = splitMeta(node.text)
       node.text = meta.text
       node.color = meta.color
+      node.fg = meta.fg
+      node.size = meta.size
       node.uid = meta.uid
       node.pos = meta.pos
     }

@@ -323,7 +323,7 @@ try {
 
   // ---- Toolbar over the selection ----------------------------------------------
   await open(baseline)
-  const barButton = async (command) => { const b = await box(`document.querySelector('#bar [data-command="${command}"]')`); await click(b.x + b.w / 2, b.y + b.h / 2) }
+  const barButton = async (command) => { await run(`document.querySelector('#bar [data-command="${command}"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })`); const b = await box(`document.querySelector('#bar [data-command="${command}"]')`); await click(b.x + b.w / 2, b.y + b.h / 2) }
   const barCommands = () => run(`document.querySelector('#bar').hidden ? [] : [...document.querySelectorAll('#bar [data-command]')].map((b) => b.dataset.command)`)
   const has = async (...wanted) => { const got = await barCommands(); for (const w of wanted) assert.ok(got.includes(w), `toolbar has ${w}: ${got}`) }
   const hidden = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).hidden`)
@@ -599,6 +599,102 @@ try {
   }
   assert.equal(await text(), undefined)
   await send('Emulation.setTouchEmulationEnabled', { enabled: false })
+
+  // Text styles from the toolbar, the keyboard and the menu; one undo each.
+  await open(PLAIN)
+  const menuButton = async (command) => { const b = await box(`document.querySelector('#menu [data-command="${command}"]')`); await click(b.x + b.w / 2, b.y + b.h / 2) }
+  const content = (label, expression) => run(`(${NODE(label)}).closest('.node').querySelector('.content').${expression}`)
+  await click(...await nodeAt('Inbox'))
+  await barButton('type:bold')
+  assert.match(await text(), /^- \*\*Inbox\*\*$/m)
+  assert.equal(await run(`document.querySelector('#bar [data-command="type:bold"]').getAttribute('aria-pressed')`), 'true')
+  await key('i', 4, 'KeyI', 73)
+  assert.match(await text(), /^- \*\*\*Inbox\*\*\*$/m)
+  await barButton('type:strike')
+  assert.match(await text(), /^- ~~\*\*\*Inbox\*\*\*~~$/m)
+  for (let i = 0; i < 3; i++) await key('z', 4, 'KeyZ', 90)
+  assert.equal(await text(), PLAIN)
+  await key('z', 12, 'KeyZ', 90)
+  assert.match(await text(), /^- \*\*Inbox\*\*$/m)
+  await key('b', 4, 'KeyB', 66)
+  assert.equal(await text(), PLAIN)
+  const small = await box(NODE('Inbox'))
+  await barButton('text-size')
+  await menuButton('size:xl')
+  assert.match(await text(), /^- Inbox <!-- size:xl -->$/m)
+  const large = await box(NODE('Inbox'))
+  assert.ok(large.h > small.h * 1.3 && large.w > small.w * 1.3, `the box grows with the text: ${small.w}x${small.h} ${large.w}x${large.h}`)
+  await barButton('text-color')
+  await menuButton('fg:#e6194b')
+  assert.match(await text(), /^- Inbox <!-- fg:#e6194b size:xl -->$/m)
+  assert.equal(await content('Inbox', `querySelector('.label').style.color`), 'rgb(230, 25, 75)')
+  await run(`document.querySelector('[data-action="export-svg"]').click()`)
+  await settle()
+  const picture = await run(`window.__saved.at(-1).text`)
+  assert.ok(picture.includes('size-xl') && /color: ?(#e6194b|rgb\(230, 25, 75\))/.test(picture), 'exported with its size and colour')
+  await mouse('mousePressed', ...await nodeAt('Inbox'), { button: 'right', buttons: 2 })
+  await settle()
+  await menuButton('size:md')
+  assert.match(await text(), /^- Inbox <!-- fg:#e6194b -->$/m)
+  await click(...await nodeAt('Inbox'))
+  await barButton('text-color')
+  await menuButton('fg:')
+  assert.equal(await text(), PLAIN)
+  // The note editor wraps what is selected.
+  await barButton('note')
+  await type('plain words')
+  await run(`document.querySelector('#popover textarea').setSelectionRange(0, 5)`)
+  await key('b', 4, 'KeyB', 66)
+  assert.equal(await run(`document.querySelector('#popover textarea').value`), '**plain** words')
+  assert.equal(await run(`document.querySelector('[data-format="#"]').hidden`), true, 'a note has no headings')
+  await key('Escape')
+
+  // Drag to reorder: top-level branches, on a node's edge or in the gap, two-sided and one-sided.
+  const order = async (pattern) => [...(await text()).matchAll(pattern)].map((m) => m[1]).join(' ')
+  const headings = () => order(/^## (\w+)/gm)
+  const edge = async (label, share) => { const b = await box(NODE(label)); return [b.x + b.w / 2, b.y + b.h * share] }
+  /** Half way between two boxes. */
+  const between = async (above, below) => { const a = await box(NODE(above)); const b = await box(NODE(below)); return [a.x + a.w / 2, (a.y + a.h + b.y) / 2] }
+  for (const layout of ['two-sided', 'one-sided']) {
+    await open(PLAIN)
+    if (layout === 'one-sided') await button('layout')
+    await dragTo(await nodeAt('Share'), await edge('Capture', 0.15))
+    assert.equal(await headings(), 'Share Capture Organise', `${layout}: before`)
+    await key('z', 4, 'KeyZ', 90)
+    assert.equal(await text(), PLAIN)
+    await key('z', 12, 'KeyZ', 90)
+    assert.equal(await headings(), 'Share Capture Organise', `${layout}: redo`)
+    await open(PLAIN)
+    if (layout === 'one-sided') await button('layout')
+    await dragTo(await nodeAt('Capture'), await edge('Organise', 0.85))
+    assert.equal(await headings(), 'Organise Capture Share', `${layout}: after`)
+  }
+  await open(PLAIN)
+  await button('layout')
+  await dragTo(await nodeAt('Share'), await between('Capture', 'Organise'))
+  assert.equal(await headings(), 'Capture Share Organise', 'dropped in the gap')
+
+  // Nested list items, and headings two levels down.
+  const DEEP = '# Top\n\n## A\n\n- one\n  - x\n  - y\n  - z\n- two\n\n## B\n\n### B1\n\n### B2\n\n### B3\n'
+  await open(DEEP)
+  await mouse('mouseMoved', ...await nodeAt('z'), { button: 'none', buttons: 0 })
+  await mouse('mousePressed', ...await nodeAt('z'))
+  const gap = await between('x', 'y')
+  for (let i = 1; i <= 8; i++) await mouse('mouseMoved', gap[0], gap[1] + 8 - i)
+  assert.equal(await count('.insert-mark line'), 1, 'an insertion line shows')
+  await mouse('mouseReleased', ...gap)
+  await settle()
+  assert.equal(await count('.insert-mark line'), 0)
+  assert.equal(await order(/^  - (\w+)/gm), 'x z y')
+  await key('z', 4, 'KeyZ', 90)
+  assert.equal(await text(), DEEP)
+  await dragTo(await nodeAt('x'), await edge('z', 0.85))
+  assert.equal(await order(/^  - (\w+)/gm), 'y z x')
+  await key('z', 4, 'KeyZ', 90)
+  await dragTo(await nodeAt('B3'), await edge('B1', 0.15))
+  assert.equal(await order(/^### (\w+)/gm), 'B3 B1 B2')
+  await key('z', 4, 'KeyZ', 90)
+  assert.equal(await text(), DEEP)
 
   // Switching the tab away tears the frame down; coming back makes it again.
   const remount = async () => open(await text() ?? await run(`sessionStorage.getItem('doc')`), { keep: true })

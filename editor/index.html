@@ -74,6 +74,13 @@
   <div id="popover" role="dialog" aria-labelledby="popover-title" hidden>
     <h2 id="popover-title"></h2>
     <select aria-label="Callout type"></select>
+    <div class="format" role="toolbar" aria-label="Format the text">
+      <button data-format="**" title="Bold (Ctrl/Cmd+B)"><b>B</b></button>
+      <button data-format="*" title="Italic (Ctrl/Cmd+I)"><i>I</i></button>
+      <button data-format="~~" title="Strikethrough"><s>S</s></button>
+      <button data-format="`" title="Code">&lt;/&gt;</button>
+      <button data-format="#" title="Heading (callouts only)">H</button>
+    </div>
     <textarea rows="7" aria-label="Text"></textarea>
     <div>
       <button data-popover="remove">Remove</button>

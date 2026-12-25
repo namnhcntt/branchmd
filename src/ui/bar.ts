@@ -3,7 +3,7 @@ import type { Group, Link } from '../core/diagram.ts'
 import { splitLabel } from '../core/markers.ts'
 import type { MapNode } from '../core/parse.ts'
 import { BRANCH_COLORS } from '../core/themes.ts'
-import type { MenuEntry } from './menu.ts'
+import { SIZES, STYLES, titleStyles, type MenuEntry } from './menu.ts'
 
 /** A list is a segmented control; `null` is a divider. */
 export type BarItem = MenuEntry | MenuEntry[] | null
@@ -56,6 +56,10 @@ export function nodeItems(node: MapNode, marked: number, floatingRoot: boolean, 
     entry('note', 'Note', off),
     entry('callout', 'Callout', off),
     entry('link', 'Link', off, { title: 'Add a relationship (Ctrl/Cmd+L)' }),
+    null,
+    STYLES.map((s) => entry(`type:${s.style}`, s.label, off || !node.text, { title: s.title, pressed: !off && titleStyles(node)[s.style] })),
+    entry('text-size', `${SIZES.find((s) => s.size === (node.size ?? 'md'))!.label} ▾`, off || !node.text, { title: 'Text size' }),
+    entry('text-color', 'A', off || !node.text, { title: 'Text color', tint: node.fg }),
     null, ...swatches('color', node.color || null, off || !node.text), null,
     entry('markers', flag.flag || '⚑', off, { title: 'Flag and icons' }),
     entry('group-branch', 'Group', off, { title: 'Group this subtree in a panel' }),
@@ -72,6 +76,7 @@ function button(item: MenuEntry): HTMLButtonElement {
     made.className = 'dot'
     made.appendChild(document.createElement('span')).style.background = item.swatch
   } else made.textContent = item.label
+  if (item.tint !== undefined) made.style.borderBottom = `3px solid ${item.tint ?? 'currentColor'}`
   if (item.title) made.title = made.ariaLabel = item.title
   if (item.pressed !== undefined) made.setAttribute('aria-pressed', String(item.pressed))
   return made

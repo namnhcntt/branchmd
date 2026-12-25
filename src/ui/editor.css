@@ -54,6 +54,8 @@ details > div button { text-align: left; }
 #popover textarea { resize: vertical; }
 #popover > div { display: flex; gap: 6px; }
 #popover > div span { flex: 1; }
+#popover .format { gap: 2px; }
+#popover .format button { min-width: 30px; }
 #popover button { border-color: var(--orca-border, #ccc); }
 @keyframes pop { from { opacity: 0; scale: 0.96; } }
 #menu, #popover, #help, details > div { animation: pop 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
