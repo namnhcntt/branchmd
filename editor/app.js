@@ -28951,7 +28951,7 @@ var require_yaml = __commonJS({
           response.ignoreMatch();
         }
       };
-      const KEY2 = {
+      const KEY = {
         scope: "attr",
         variants: [
           // added brackets support and special char support
@@ -29063,7 +29063,7 @@ var require_yaml = __commonJS({
         relevance: 0
       };
       const MODES = [
-        KEY2,
+        KEY,
         {
           className: "meta",
           begin: "^---\\s*$",
@@ -60839,7 +60839,7 @@ var BRANCH_COLORS = [
 
 // src/core/meta.ts
 var TEXT_SIZES = ["sm", "lg", "xl"];
-var TOKEN = "(?:(?:color|fg):[ \\t]*#[0-9a-fA-F]{3,8}|size:[ \\t]*(?:sm|lg|xl)|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)";
+var TOKEN = "(?:(?:color|fg):[ \\t]*#[0-9a-fA-F]{3,8}|size:[ \\t]*(?:sm|md|lg|xl)|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)";
 var COMMENT = `[ \\t]*<!--[ \\t]*${TOKEN}(?:[ \\t]+${TOKEN})*[ \\t]*-->`;
 var META_AT_END = new RegExp(`(?:${COMMENT})+(?=[ \\t]*$)`);
 var META_ANYWHERE = new RegExp(COMMENT, "g");
@@ -68072,7 +68072,7 @@ function toggleTextStyle(source, id2, style) {
     throw new EditRefused("Format a title of several lines in the Markdown pane");
   }
   return mark(source, id2, (label) => {
-    const tail = /(?:[ \t]*<!--(?:(?!-->).)*-->|[ \t]+#+(?=[ \t]*$)|[ \t]+|\\)*$/.exec(label.rest)[0];
+    const tail = /(?:[ \t]*<!--(?:(?!-->).)*-->|[ \t]+#+(?=[ \t]*$)|[ \t]|\\)*$/.exec(label.rest)[0];
     const core = label.rest.slice(0, label.rest.length - tail.length);
     if (!core) throw new EditRefused("This node has no text to format");
     const next = toggleStyle(core, style);
@@ -70406,8 +70406,8 @@ function searchBar(box, hooks) {
 }
 
 // src/ui/view-state.ts
-var KEY = "view-state";
-var LIMIT = 60;
+var VIEW_KEY = "view-state";
+var VIEW_LIMIT = 60;
 function identity(text3, name2, branches) {
   const source = text3.replace(/\r\n?/g, "\n");
   let hash2 = 2166136261;
@@ -70422,7 +70422,7 @@ function alike(a, b) {
 function viewStore(storage) {
   const read = () => {
     try {
-      const list2 = JSON.parse(storage.getItem(KEY) ?? "[]");
+      const list2 = JSON.parse(storage.getItem(VIEW_KEY) ?? "[]");
       return Array.isArray(list2) ? list2.filter((e) => e && typeof e.state === "object" && Array.isArray(e.branches)) : [];
     } catch {
       return [];
@@ -70437,9 +70437,9 @@ function viewStore(storage) {
       return { id: exact?.id ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, state: found?.state ?? {} };
     },
     save(id2, file, state) {
-      const entries = [{ ...file, id: id2, state }, ...read().filter((e) => e.id !== id2)].slice(0, LIMIT);
+      const entries = [{ ...file, id: id2, state }, ...read().filter((e) => e.id !== id2)].slice(0, VIEW_LIMIT);
       try {
-        storage.setItem(KEY, JSON.stringify(entries));
+        storage.setItem(VIEW_KEY, JSON.stringify(entries));
       } catch {
       }
     }
@@ -71469,6 +71469,9 @@ function clearDrop() {
 function aim(alt) {
   clearDrop();
   if (!drag?.moved || drag.kind !== "node" || drag.home || !drag.id || session.readOnly) return;
+  const area = stage.getBoundingClientRect();
+  const { x: px, y: py } = pointer;
+  if (px < area.left || px > area.right || py < area.top || py > area.bottom || document.elementFromPoint(px, py)?.closest("#bar")) return;
   const source = drag.id;
   const at = toMap(pointer.x, pointer.y);
   const moving = (id3) => id3 === source || id3.startsWith(`${source}.`);

@@ -13,7 +13,7 @@ export interface Meta {
   pos: [number, number] | null
 }
 
-const TOKEN = '(?:(?:color|fg):[ \\t]*#[0-9a-fA-F]{3,8}|size:[ \\t]*(?:sm|lg|xl)|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)'
+const TOKEN = '(?:(?:color|fg):[ \\t]*#[0-9a-fA-F]{3,8}|size:[ \\t]*(?:sm|md|lg|xl)|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)'
 /** Only comments made entirely of our own tokens; anyone else's comment stays part of the label. */
 const COMMENT = `[ \\t]*<!--[ \\t]*${TOKEN}(?:[ \\t]+${TOKEN})*[ \\t]*-->`
 

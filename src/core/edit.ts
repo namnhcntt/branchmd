@@ -801,7 +801,7 @@ export function toggleTextStyle(source: string, id: string, style: TextStyle): E
   }
   return mark(source, id, (label) => {
     // Our comments, anyone else's, and a heading's closing hashes follow the title.
-    const tail = /(?:[ \t]*<!--(?:(?!-->).)*-->|[ \t]+#+(?=[ \t]*$)|[ \t]+|\\)*$/.exec(label.rest)![0]
+    const tail = /(?:[ \t]*<!--(?:(?!-->).)*-->|[ \t]+#+(?=[ \t]*$)|[ \t]|\\)*$/.exec(label.rest)![0]
     const core = label.rest.slice(0, label.rest.length - tail.length)
     if (!core) throw new EditRefused('This node has no text to format')
     const next = toggleStyle(core, style)

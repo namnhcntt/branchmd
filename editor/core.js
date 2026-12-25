@@ -20182,7 +20182,7 @@ var blockMd = new MarkdownItCallable({ html: true }).use(plugin, math);
 
 // src/core/meta.ts
 var TEXT_SIZES = ["sm", "lg", "xl"];
-var TOKEN = "(?:(?:color|fg):[ \\t]*#[0-9a-fA-F]{3,8}|size:[ \\t]*(?:sm|lg|xl)|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)";
+var TOKEN = "(?:(?:color|fg):[ \\t]*#[0-9a-fA-F]{3,8}|size:[ \\t]*(?:sm|md|lg|xl)|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)";
 var COMMENT = `[ \\t]*<!--[ \\t]*${TOKEN}(?:[ \\t]+${TOKEN})*[ \\t]*-->`;
 var META_AT_END = new RegExp(`(?:${COMMENT})+(?=[ \\t]*$)`);
 var META_ANYWHERE = new RegExp(COMMENT, "g");
@@ -27449,7 +27449,7 @@ function toggleTextStyle(source, id, style) {
     throw new EditRefused("Format a title of several lines in the Markdown pane");
   }
   return mark(source, id, (label) => {
-    const tail = /(?:[ \t]*<!--(?:(?!-->).)*-->|[ \t]+#+(?=[ \t]*$)|[ \t]+|\\)*$/.exec(label.rest)[0];
+    const tail = /(?:[ \t]*<!--(?:(?!-->).)*-->|[ \t]+#+(?=[ \t]*$)|[ \t]|\\)*$/.exec(label.rest)[0];
     const core = label.rest.slice(0, label.rest.length - tail.length);
     if (!core) throw new EditRefused("This node has no text to format");
     const next = toggleStyle(core, style);
@@ -28691,6 +28691,47 @@ function curve(link2, a, b, offset, flipped) {
   if (link2.dir === "both") arrows.push(arrow(p0, c12));
   return { link: link2, points, arrows, mid: bezierAt(points, 0.5), d: `M${p0}C${c12} ${c2} ${p3}` };
 }
+
+// src/ui/view-state.ts
+var VIEW_KEY = "view-state";
+var VIEW_LIMIT = 60;
+function identity(text2, name, branches) {
+  const source = text2.replace(/\r\n?/g, "\n");
+  let hash = 2166136261;
+  for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 16777619);
+  return { hash: `${source.length}:${(hash >>> 0).toString(36)}`, name, branches: branches.slice(0, 20) };
+}
+function alike(a, b) {
+  if (!a.name || a.name !== b.name) return false;
+  const shared = a.branches.filter((branch) => b.branches.includes(branch)).length;
+  return shared * 2 >= Math.max(a.branches.length, b.branches.length);
+}
+function viewStore(storage) {
+  const read = () => {
+    try {
+      const list2 = JSON.parse(storage.getItem(VIEW_KEY) ?? "[]");
+      return Array.isArray(list2) ? list2.filter((e) => e && typeof e.state === "object" && Array.isArray(e.branches)) : [];
+    } catch {
+      return [];
+    }
+  };
+  return {
+    /** `id` is what to save under. A file only recognised by its outline gets its own, so the other keeps its state. */
+    load(file) {
+      const entries = read();
+      const exact = entries.find((e) => e.hash === file.hash);
+      const found = exact ?? entries.find((e) => alike(e, file));
+      return { id: exact?.id ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, state: found?.state ?? {} };
+    },
+    save(id, file, state) {
+      const entries = [{ ...file, id, state }, ...read().filter((e) => e.id !== id)].slice(0, VIEW_LIMIT);
+      try {
+        storage.setItem(VIEW_KEY, JSON.stringify(entries));
+      } catch {
+      }
+    }
+  };
+}
 export {
   BRANCH_COLORS,
   CALLOUT_TYPES,
@@ -28710,6 +28751,8 @@ export {
   SHORTCUTS,
   TEXT_SIZES,
   THEMES,
+  VIEW_KEY,
+  VIEW_LIMIT,
   addChild,
   addSibling,
   addSiblingBefore,
@@ -28723,6 +28766,7 @@ export {
   dropMode,
   dropTarget,
   foldToLevel,
+  identity,
   indentNode,
   isBlank,
   joinLabel,
@@ -28773,5 +28817,6 @@ export {
   union,
   unnumberChildren,
   viewRoot,
+  viewStore,
   wrapParent
 };

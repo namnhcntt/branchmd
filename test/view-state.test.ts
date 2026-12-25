@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { namedLayout } from '../src/core/options.ts'
-import { identity, KEY, LIMIT, viewStore, type ViewState } from '../src/ui/view-state.ts'
+import { identity, namedLayout, VIEW_KEY, VIEW_LIMIT, viewStore, type ViewState } from '../editor/core.js'
 
 function memory() {
   const items = new Map<string, string>()
@@ -36,10 +35,10 @@ test('a file changed elsewhere is known by its title and branches, without takin
 test('only the most recently used files are kept, and damaged or full storage is harmless', () => {
   const storage = memory()
   const store = viewStore(storage)
-  for (let i = 0; i <= LIMIT; i++) store.save(`id${i}`, identity(`# ${i}`, `${i}`, []), { mode: 'map' })
-  assert.equal(JSON.parse(storage.getItem(KEY)!).length, LIMIT)
+  for (let i = 0; i <= VIEW_LIMIT; i++) store.save(`id${i}`, identity(`# ${i}`, `${i}`, []), { mode: 'map' })
+  assert.equal(JSON.parse(storage.getItem(VIEW_KEY)!).length, VIEW_LIMIT)
   assert.deepEqual(store.load(identity('# 0', '0', [])).state, {})
-  storage.setItem(KEY, '{nonsense')
+  storage.setItem(VIEW_KEY, '{nonsense')
   assert.deepEqual(store.load(file).state, {})
   const full = viewStore({ getItem: () => null, setItem: () => { throw new Error('quota') } })
   assert.doesNotThrow(() => full.save('one', file, state))

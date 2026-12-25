@@ -27,9 +27,9 @@ export interface Identity {
 
 type Entry = Identity & { id: string; state: ViewState }
 
-export const KEY = 'view-state'
+export const VIEW_KEY = 'view-state'
 /** Files remembered; the one used longest ago is forgotten first. */
-export const LIMIT = 60
+export const VIEW_LIMIT = 60
 
 export function identity(text: string, name: string, branches: string[]): Identity {
   const source = text.replace(/\r\n?/g, '\n')
@@ -48,7 +48,7 @@ function alike(a: Identity, b: Identity): boolean {
 export function viewStore(storage: Pick<Storage, 'getItem' | 'setItem'>) {
   const read = (): Entry[] => {
     try {
-      const list = JSON.parse(storage.getItem(KEY) ?? '[]')
+      const list = JSON.parse(storage.getItem(VIEW_KEY) ?? '[]')
       return Array.isArray(list) ? list.filter((e) => e && typeof e.state === 'object' && Array.isArray(e.branches)) : []
     } catch {
       return []
@@ -63,9 +63,9 @@ export function viewStore(storage: Pick<Storage, 'getItem' | 'setItem'>) {
       return { id: exact?.id ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, state: found?.state ?? {} }
     },
     save(id: string, file: Identity, state: ViewState): void {
-      const entries = [{ ...file, id, state }, ...read().filter((e) => e.id !== id)].slice(0, LIMIT)
+      const entries = [{ ...file, id, state }, ...read().filter((e) => e.id !== id)].slice(0, VIEW_LIMIT)
       try {
-        storage.setItem(KEY, JSON.stringify(entries))
+        storage.setItem(VIEW_KEY, JSON.stringify(entries))
       } catch {
         // Storage full or refused: the view is only forgotten.
       }

@@ -674,6 +674,19 @@ try {
   await dragTo(await nodeAt('Share'), await between('Capture', 'Organise'))
   assert.equal(await headings(), 'Capture Share Organise', 'dropped in the gap')
 
+  // Letting go outside the map moves nothing, even over a node scrolled out of sight under the source.
+  await open(PLAIN)
+  for (let i = 0; i < 6; i++) await button('zoom-in')
+  await button('fit')
+  for (let i = 0; i < 4; i++) await button('zoom-in')
+  const view0 = await box(`document.querySelector('.mindmap')`)
+  const hidden0 = await run(`(() => { const s = document.querySelector('#source').getBoundingClientRect(); const n = [...document.querySelectorAll('.node .hit')].map((e) => e.getBoundingClientRect()).find((r) => r.x + r.width / 2 < s.right && r.y > s.top && r.y < s.bottom); return n ? [n.x + n.width / 2, n.y + n.height / 2] : null })()`)
+  assert.ok(hidden0, 'a node is clipped under the source pane')
+  const seen = await run(`(() => { const m = document.querySelector('.mindmap').getBoundingClientRect(); const c = [...document.querySelectorAll('.node:not(.root) .hit')].map((e) => e.getBoundingClientRect()).map((r) => [r.x + r.width / 2, r.y + r.height / 2]).find(([x, y]) => x > m.x + 10 && x < m.right - 10 && y > m.y + 60 && y < m.bottom - 10); return c ?? null })()`)
+  assert.ok(seen, 'a node is in view')
+  await dragTo(seen, hidden0)
+  assert.equal(await text(), undefined, 'released over the source')
+
   // Nested list items, and headings two levels down.
   const DEEP = '# Top\n\n## A\n\n- one\n  - x\n  - y\n  - z\n- two\n\n## B\n\n### B1\n\n### B2\n\n### B3\n'
   await open(DEEP)

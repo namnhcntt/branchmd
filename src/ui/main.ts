@@ -1227,6 +1227,10 @@ function clearDrop(): void {
 function aim(alt: boolean): void {
   clearDrop()
   if (!drag?.moved || drag.kind !== 'node' || drag.home || !drag.id || session.readOnly) return
+  // The pointer is captured: outside the map, or over the toolbar on it, nothing is being aimed at.
+  const area = stage.getBoundingClientRect()
+  const { x: px, y: py } = pointer
+  if (px < area.left || px > area.right || py < area.top || py > area.bottom || document.elementFromPoint(px, py)?.closest('#bar')) return
   const source = drag.id
   const at = toMap(pointer.x, pointer.y)
   const moving = (id: string) => id === source || id.startsWith(`${source}.`)

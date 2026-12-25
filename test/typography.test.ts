@@ -57,6 +57,13 @@ test('text colour and size share the comment with the branch colour and ids', ()
   assert.throws(() => setTextColor(source, '0.0', 'red'), EditRefused)
 })
 
+test('size:md reads as the normal size, and long runs of spaces do not stall styling', () => {
+  const node = parse('- a <!-- color:#e6194b size:md -->\n').nodes.get('0.0')!
+  assert.deepEqual([node.text, node.color, node.size], ['a', '#e6194b', null])
+  const spaced = `- a${' '.repeat(40)}b\n`
+  assert.equal(toggleTextStyle(spaced, '0.0', 'bold').text, `- **a${' '.repeat(40)}b**\n`)
+})
+
 test('standalone nodes take the same styles', () => {
   const made = d.addFloating('# Root\n', 10, 20)
   const bold = d.edit(made.text, made.id!, (p, i) => toggleTextStyle(p, i, 'bold'))
