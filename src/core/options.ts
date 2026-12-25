@@ -17,9 +17,15 @@ export const DEFAULTS: MapOptions = {
   colorFreezeLevel: 2, initialExpandLevel: -1, maxWidth: 320, layout: 'two-sided', title: '', theme: ''
 }
 
+/** The layout the frontmatter itself names; empty when it names none or nothing valid. */
+export function namedLayout(frontmatter: string): Layout | '' {
+  const options = readOptions(frontmatter, '' as Layout)
+  return options.layout
+}
+
 /** `markmap:` and `branchmd:` options from the YAML frontmatter, `branchmd:` winning; anything missing or malformed keeps its default. */
-export function readOptions(frontmatter: string): MapOptions {
-  const options = { ...DEFAULTS }
+export function readOptions(frontmatter: string, layoutDefault: Layout = DEFAULTS.layout): MapOptions {
+  const options = { ...DEFAULTS, layout: layoutDefault }
   let data: any
   try {
     data = parseYaml(frontmatter.replace(/^\uFEFF?---[ \t]*/, '').replace(/(---|\.\.\.)\s*$/, ''))

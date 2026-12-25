@@ -6601,12 +6601,12 @@ var require_katex = __commonJS({
               case "\\\\cdlongequal":
                 return parser.callFunction("\\\\cdlongequal", [], []);
               case "\\Vert": {
-                const arrow = {
+                const arrow2 = {
                   type: "textord",
                   text: "\\Vert",
                   mode: "math"
                 };
-                return parser.callFunction("\\Big", [arrow], []);
+                return parser.callFunction("\\Big", [arrow2], []);
               }
               default:
                 return {
@@ -6682,10 +6682,10 @@ var require_katex = __commonJS({
                   } else {
                     throw new src_ParseError('Expected one of "<>AV=|." after @', rowNodes[j]);
                   }
-                  const arrow = cdArrow(arrowChar, labels, parser);
+                  const arrow2 = cdArrow(arrowChar, labels, parser);
                   const wrappedArrow = {
                     type: "styling",
-                    body: [arrow],
+                    body: [arrow2],
                     mode: "math",
                     style: "display",
                     // CD is always displaystyle.
@@ -6936,7 +6936,7 @@ var require_katex = __commonJS({
             }
             return tok;
           };
-          const letCommand = (parser, name, tok, global) => {
+          const letCommand = (parser, name, tok, global2) => {
             let macro = parser.gullet.macros.get(tok.text);
             if (macro == null) {
               tok.noexpand = true;
@@ -6947,7 +6947,7 @@ var require_katex = __commonJS({
                 unexpandable: !parser.gullet.isExpandable(tok.text)
               };
             }
-            parser.gullet.macros.set(name, macro, global);
+            parser.gullet.macros.set(name, macro, global2);
           };
           defineFunction({
             type: "internal",
@@ -11773,11 +11773,11 @@ var require_katex = __commonJS({
              * operation at every level, so takes time linear in their number.
              * A value of undefined means to delete existing definitions.
              */
-            set(name, value, global) {
-              if (global === void 0) {
-                global = false;
+            set(name, value, global2) {
+              if (global2 === void 0) {
+                global2 = false;
               }
-              if (global) {
+              if (global2) {
                 for (let i = 0; i < this.undefStack.length; i++) {
                   delete this.undefStack[i][name];
                 }
@@ -15304,7 +15304,7 @@ function decodeTrieDict(input, resultLength, atomCount, dict1AtomCount, ngramCou
   readNgramReferences(ngramCount - dictSize + dict1AtomCount, dictSize + dict2AtomCount);
   readNgramReferences(dictSize - dict1AtomCount, dict1AtomCount);
   const pool = new Uint16Array(poolSize);
-  let write = 0;
+  let write2 = 0;
   for (let index = 0; index < ngramIndex; index++) {
     for (let half = 0; half < 2; half++) {
       const source = references[index * 2 + half];
@@ -15313,9 +15313,9 @@ function decodeTrieDict(input, resultLength, atomCount, dict1AtomCount, ngramCou
         let read = start[source];
         const readEnd = read + length[source];
         while (read < readEnd)
-          pool[write++] = pool[read++];
+          pool[write2++] = pool[read++];
       } else {
-        pool[write++] = value;
+        pool[write2++] = value;
       }
     }
   }
@@ -20180,30 +20180,30 @@ var math = { throwOnError: false, trust: false };
 var md = new MarkdownItCallable({ html: false, linkify: true }).use(plugin, math);
 var blockMd = new MarkdownItCallable({ html: true }).use(plugin, math);
 
-// src/core/themes.ts
-var PALETTE = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#17a2b8", "#bcbd22"];
-var THEMES = [
-  { id: "auto", name: "Auto (Orca)", palette: PALETTE },
-  { id: "vibrant", name: "Vibrant", palette: ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#009bc2", "#f032e6", "#7a9e00"] },
-  { id: "pastel", name: "Pastel", palette: ["#e58c8a", "#7fb8a4", "#8aa6e0", "#e3a86b", "#b595d6", "#6fbcd1", "#d99ac0", "#a3b86c"] },
-  { id: "ocean", name: "Ocean", palette: ["#0077b6", "#00a6a6", "#023e8a", "#2a9d8f", "#4895ef", "#006d77", "#5e60ce", "#0096c7"] },
-  { id: "sunset", name: "Sunset", palette: ["#d00000", "#e85d04", "#9d0208", "#f48c06", "#7b2cbf", "#c9184a", "#b5651d", "#ff4d6d"] },
-  { id: "minimal", name: "Minimal", palette: ["#6b7280"] },
-  { id: "neon", name: "Neon Dark", palette: ["#00f5d4", "#f15bb5", "#fee440", "#00bbf9", "#9b5de5", "#39ff14", "#ff6d00", "#ff206e"] }
-];
-var themeById = (id) => THEMES.find((t) => t.id === id) ?? THEMES[0];
-var BRANCH_COLORS = [
-  { color: "#e6194b", name: "Red" },
-  { color: "#f58231", name: "Orange" },
-  { color: "#ffb000", name: "Amber" },
-  { color: "#3cb44b", name: "Green" },
-  { color: "#00b8a9", name: "Teal" },
-  { color: "#1e90ff", name: "Blue" },
-  { color: "#7b4dff", name: "Violet" },
-  { color: "#f032e6", name: "Magenta" }
-];
-var COLOR_COMMENT = /[ \t]*<!--[ \t]*color:[ \t]*(#[0-9a-fA-F]{3,8})[ \t]*-->/;
-var colorComment = (color) => color ? ` <!-- color:${color} -->` : "";
+// src/core/meta.ts
+var TEXT_SIZES = ["sm", "lg", "xl"];
+var TOKEN = "(?:(?:color|fg):[ \\t]*#[0-9a-fA-F]{3,8}|size:[ \\t]*(?:sm|md|lg|xl)|id:[ \\t]*[A-Za-z0-9_-]+|floating:[ \\t]*-?\\d+,-?\\d+)";
+var COMMENT = `[ \\t]*<!--[ \\t]*${TOKEN}(?:[ \\t]+${TOKEN})*[ \\t]*-->`;
+var META_AT_END = new RegExp(`(?:${COMMENT})+(?=[ \\t]*$)`);
+var META_ANYWHERE = new RegExp(COMMENT, "g");
+function splitMeta(text2) {
+  const found = META_AT_END.exec(text2);
+  const tail = found?.[0] ?? "";
+  const pos = /floating:[ \t]*(-?\d+),(-?\d+)/.exec(tail);
+  return {
+    text: found ? text2.slice(0, found.index).trimEnd() : text2,
+    color: /color:[ \t]*(#[0-9a-fA-F]{3,8})/.exec(tail)?.[1] ?? null,
+    fg: /fg:[ \t]*(#[0-9a-fA-F]{3,8})/.exec(tail)?.[1] ?? null,
+    size: /size:[ \t]*(sm|lg|xl)/.exec(tail)?.[1] ?? null,
+    uid: /id:[ \t]*([A-Za-z0-9_-]+)/.exec(tail)?.[1] ?? null,
+    pos: pos ? [Number(pos[1]), Number(pos[2])] : null
+  };
+}
+function metaComment({ color, fg, size, uid, pos }) {
+  const look = [color && `color:${color}`, fg && `fg:${fg}`, size && `size:${size}`].filter(Boolean).join(" ");
+  const own = [pos && `floating:${pos[0]},${pos[1]}`, uid && `id:${uid}`].filter(Boolean).join(" ");
+  return (look ? ` <!-- ${look} -->` : "") + (own ? ` <!-- ${own} -->` : "");
+}
 
 // src/core/parse.ts
 var CALLOUT_TYPES = ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"];
@@ -20242,6 +20242,10 @@ function makeNode(type, start, end, parent) {
     text: "",
     checked: null,
     color: null,
+    fg: null,
+    size: null,
+    uid: null,
+    pos: null,
     notes: [],
     callouts: [],
     indent: 0,
@@ -20331,11 +20335,13 @@ function parse(source) {
   const nodes = /* @__PURE__ */ new Map();
   const index = (node, id) => {
     if (node.type === "heading" || node.type === "item") {
-      const color = new RegExp(`${COLOR_COMMENT.source}(?=[ \\t]*$)`).exec(node.text);
-      if (color) {
-        node.color = color[1];
-        node.text = node.text.slice(0, color.index).trimEnd();
-      }
+      const meta = splitMeta(node.text);
+      node.text = meta.text;
+      node.color = meta.color;
+      node.fg = meta.fg;
+      node.size = meta.size;
+      node.uid = meta.uid;
+      node.pos = meta.pos;
     }
     node.id = id;
     nodes.set(id, node);
@@ -20365,6 +20371,68 @@ function nodeAtLine(doc, line) {
     if (!next) return node;
     node = next;
   }
+}
+
+// src/core/themes.ts
+var PALETTE = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#17a2b8", "#bcbd22"];
+var THEMES = [
+  { id: "auto", name: "Auto (Orca)", palette: PALETTE },
+  { id: "vibrant", name: "Vibrant", palette: ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#009bc2", "#f032e6", "#7a9e00"] },
+  { id: "pastel", name: "Pastel", palette: ["#e58c8a", "#7fb8a4", "#8aa6e0", "#e3a86b", "#b595d6", "#6fbcd1", "#d99ac0", "#a3b86c"] },
+  { id: "ocean", name: "Ocean", palette: ["#0077b6", "#00a6a6", "#023e8a", "#2a9d8f", "#4895ef", "#006d77", "#5e60ce", "#0096c7"] },
+  { id: "sunset", name: "Sunset", palette: ["#d00000", "#e85d04", "#9d0208", "#f48c06", "#7b2cbf", "#c9184a", "#b5651d", "#ff4d6d"] },
+  { id: "minimal", name: "Minimal", palette: ["#6b7280"] },
+  { id: "neon", name: "Neon Dark", palette: ["#00f5d4", "#f15bb5", "#fee440", "#00bbf9", "#9b5de5", "#39ff14", "#ff6d00", "#ff206e"] }
+];
+var themeById = (id) => THEMES.find((t) => t.id === id) ?? THEMES[0];
+var BRANCH_COLORS = [
+  { color: "#e6194b", name: "Red" },
+  { color: "#f58231", name: "Orange" },
+  { color: "#ffb000", name: "Amber" },
+  { color: "#3cb44b", name: "Green" },
+  { color: "#00b8a9", name: "Teal" },
+  { color: "#1e90ff", name: "Blue" },
+  { color: "#7b4dff", name: "Violet" },
+  { color: "#f032e6", name: "Magenta" }
+];
+
+// src/core/typography.ts
+var inside = (text2, mark2) => {
+  if (text2.length <= mark2.length * 2 || !text2.startsWith(mark2) || !text2.endsWith(mark2)) return null;
+  const inner = text2.slice(mark2.length, -mark2.length);
+  if (/^\s|\s$|\\$/.test(inner)) return null;
+  const rest = mark2.length === 1 ? inner.replaceAll(mark2 + mark2, "") : inner;
+  return rest.includes(mark2) ? null : inner;
+};
+var MARKS = [["strike", ["~~"]], ["bold", ["**", "__"]], ["italic", ["*", "_"]]];
+function textStyles(text2) {
+  const found = { bold: false, italic: false, strike: false, inner: text2 };
+  for (let again = true; again; ) {
+    again = false;
+    for (const [style, marks] of MARKS) {
+      for (const mark2 of marks) {
+        const inner = found[style] ? null : inside(found.inner, mark2);
+        if (inner === null) continue;
+        found[style] = again = true;
+        found.inner = inner;
+      }
+    }
+  }
+  return found;
+}
+var PAIRS = {
+  bold: /\*\*(?!\s)([^*]+?)(?<![\s\\])\*\*/g,
+  italic: /(?<![*\\])\*(?![*\s])([^*]+?)(?<![\s\\*])\*(?!\*)/g,
+  strike: /~~(?!\s)([^~]+?)(?<![\s\\])~~/g
+};
+function toggleStyle(text2, style) {
+  const { inner, ...on } = textStyles(text2);
+  on[style] = !on[style];
+  let next = on[style] && !inner.includes("`") ? inner.replace(PAIRS[style], "$1") : inner;
+  if (on.italic) next = `*${next}*`;
+  if (on.bold) next = `**${next}**`;
+  if (on.strike) next = `~~${next}~~`;
+  return next;
 }
 
 // node_modules/yaml/browser/dist/nodes/identity.js
@@ -21229,7 +21297,7 @@ function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth 
     else
       end = lineWidth - indentAtStart;
   }
-  let split = void 0;
+  let split2 = void 0;
   let prev = void 0;
   let overflow = false;
   let i = -1;
@@ -21262,18 +21330,18 @@ function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth 
       if (mode === FOLD_BLOCK)
         i = consumeMoreIndentedLines(text2, i, indent.length);
       end = i + indent.length + endStep;
-      split = void 0;
+      split2 = void 0;
     } else {
       if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
         const next = text2[i + 1];
         if (next && next !== " " && next !== "\n" && next !== "	")
-          split = i;
+          split2 = i;
       }
       if (i >= end) {
-        if (split) {
-          folds.push(split);
-          end = split + endStep;
-          split = void 0;
+        if (split2) {
+          folds.push(split2);
+          end = split2 + endStep;
+          split2 = void 0;
         } else if (mode === FOLD_QUOTED) {
           while (prev === " " || prev === "	") {
             prev = ch;
@@ -21286,7 +21354,7 @@ function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth 
           folds.push(j);
           escapedFolds[j] = true;
           end = j + endStep;
-          split = void 0;
+          split2 = void 0;
         } else {
           overflow = true;
         }
@@ -23170,11 +23238,11 @@ function getTags(customTags, schemaName, addMergeTag) {
 // node_modules/yaml/browser/dist/schema/Schema.js
 var sortMapEntriesByKey = (a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
 var Schema = class _Schema {
-  constructor({ compat, customTags, merge: merge3, resolveKnownTags, schema: schema4, sortMapEntries, toStringDefaults }) {
+  constructor({ compat, customTags, merge: merge4, resolveKnownTags, schema: schema4, sortMapEntries, toStringDefaults }) {
     this.compat = Array.isArray(compat) ? getTags(compat, "compat") : compat ? getTags(null, compat) : null;
     this.name = typeof schema4 === "string" && schema4 || "core";
     this.knownTags = resolveKnownTags ? coreKnownTags : {};
-    this.tags = getTags(customTags, this.name, merge3);
+    this.tags = getTags(customTags, this.name, merge4);
     this.toStringOptions = toStringDefaults ?? null;
     Object.defineProperty(this, MAP, { value: map2 });
     Object.defineProperty(this, SCALAR, { value: string });
@@ -24364,13 +24432,13 @@ function parseBlockScalarHeader({ offset, props }, strict, onError) {
   return { mode, indent, chomp: chomp2, comment, length };
 }
 function splitLines2(source) {
-  const split = source.split(/\n( *)/);
-  const first = split[0];
+  const split2 = source.split(/\n( *)/);
+  const first = split2[0];
   const m = first.match(/^( *)/);
   const line0 = m?.[1] ? [m[1], first.slice(m[1].length)] : ["", first];
   const lines = [line0];
-  for (let i = 1; i < split.length; i += 2)
-    lines.push([split[i], split[i + 1]]);
+  for (let i = 1; i < split2.length; i += 2)
+    lines.push([split2[i], split2[i + 1]]);
   return lines;
 }
 
@@ -26699,6 +26767,10 @@ function shapeOf(node, marked) {
     text: node.type === "code" || node.type === "table" || node.type === "math" ? node.text.split(/\r?\n|\r/).map((l) => l.trim()).join("\n").trim() : node.text.trim(),
     checked: node.checked,
     color: node.color,
+    fg: node.fg,
+    size: node.size,
+    uid: node.uid,
+    pos: node.pos?.join() ?? "",
     mark: node === marked,
     children: node.children.map((c) => shapeOf(c, marked))
   };
@@ -26709,6 +26781,10 @@ var bare2 = (shape) => [
   shape.text,
   shape.checked,
   shape.color,
+  shape.fg,
+  shape.size,
+  shape.uid,
+  shape.pos,
   shape.children.map(bare2)
 ];
 function findMarked(shape, id = "0") {
@@ -26754,6 +26830,7 @@ function rename(source, id, label) {
   const doc = parse(source);
   const node = get(doc, id);
   let text2 = cleanLabel(label);
+  if (!text2 && (node.uid || node.pos)) throw new EditRefused("A standalone or linked node needs a title");
   const lines = [...doc.lines];
   const first = lines[node.textStart];
   const ending = first.slice(chomp(first).length);
@@ -26762,26 +26839,26 @@ function rename(source, id, label) {
     if (atx) {
       text2 = oneLine(label);
       const bom = first.startsWith("\uFEFF") ? "\uFEFF" : "";
-      lines[node.start] = `${bom}${atx[1]} ${text2}${text2 ? colorComment(node.color) : ""}${atx[4] ?? ""}${ending}`;
+      lines[node.start] = `${bom}${atx[1]} ${text2}${text2 ? metaComment(node) : ""}${atx[4] ?? ""}${ending}`;
     } else {
       if (!text2) throw new EditRefused("A heading underlined with === or --- needs a title");
-      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text2 + colorComment(node.color) + ending);
+      lines.splice(node.start, node.textEnd - node.start - 1, leading(first) + text2 + metaComment(node) + ending);
     }
   } else if (node.type === "item") {
     const onMarkerLine = node.textStart === node.start;
     const prefix = onMarkerLine ? ITEM_PREFIX.exec(chomp(first))[0].replace(/([-*+.)\]])$/, "$1 ") : leading(first);
-    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, "") : chomp(first)).replace(COLOR_COMMENT, "");
+    const written = (onMarkerLine ? chomp(first).replace(ITEM_PREFIX, "") : chomp(first)).replace(META_AT_END, "");
     if (!node.text.startsWith(written.trim())) {
       throw new EditRefused("Edit this item in the Markdown pane");
     }
     const count = node.text ? node.textEnd - node.textStart : 1;
-    lines.splice(node.textStart, count, prefix + text2 + (text2 ? colorComment(node.color) : "") + ending);
+    lines.splice(node.textStart, count, prefix + text2 + (text2 ? metaComment(node) : "") + ending);
   } else {
     throw new EditRefused("Edit code, tables and math in the Markdown pane");
   }
   const expected = shapeOf(doc.root, node);
   shapeAt(expected, id).text = text2;
-  if (!text2) shapeAt(expected, id).color = null;
+  if (!text2) Object.assign(shapeAt(expected, id), { color: null, fg: null, size: null });
   return verify(doc, lines, expected);
 }
 function toggleCheck(source, id) {
@@ -26853,6 +26930,10 @@ var blank = (type, level, text2) => ({
   text: text2,
   checked: null,
   color: null,
+  fg: null,
+  size: null,
+  uid: null,
+  pos: "",
   children: [],
   mark: true
 });
@@ -26940,7 +27021,7 @@ function relevel(block2, node, delta) {
       out[at] = line.replace(/#{1,6}/, "#".repeat(level));
     } else {
       const end = heading2.textEnd - node.start;
-      out.splice(at, end - at, `${"#".repeat(level)} ${heading2.text}${colorComment(heading2.color)}${/\r?\n$/.exec(out[end - 1])?.[0] ?? ""}`);
+      out.splice(at, end - at, `${"#".repeat(level)} ${heading2.text}${metaComment(heading2)}${/\r?\n$/.exec(out[end - 1])?.[0] ?? ""}`);
     }
   };
   const later = (heading2) => [...heading2.children].reverse().forEach((c) => {
@@ -27055,10 +27136,10 @@ function labelColumn(doc, node) {
   if (node.textStart !== node.start) return leading(line).length;
   const prefix = ITEM_PREFIX.exec(line.replace(/^\uFEFF/, ""))[0];
   const column = prefix.length + (line.startsWith("\uFEFF") ? 1 : 0);
-  if (!node.text.startsWith(line.slice(column).replace(COLOR_COMMENT, "").trim())) throw new EditRefused("Edit this item in the Markdown pane");
+  if (!node.text.startsWith(line.slice(column).replace(META_AT_END, "").trim())) throw new EditRefused("Edit this item in the Markdown pane");
   return column;
 }
-function mark(source, id, change) {
+function mark(source, id, change2) {
   const doc = parse(source);
   const node = get(doc, id);
   if (!isContainer(node)) throw new EditRefused("Mark headings and list items");
@@ -27069,8 +27150,8 @@ function mark(source, id, change) {
   const body = chomp(first);
   const written = splitLabel(body.slice(column), heading2);
   const parsed = splitLabel(node.text, heading2);
-  change(written);
-  change(parsed);
+  change2(written);
+  change2(parsed);
   const escape2 = (text2) => heading2 && isAtx(first) ? text2 : escapeStart(text2);
   let head = body.slice(0, column);
   const next = escape2(joinLabel(written));
@@ -27206,7 +27287,7 @@ function contents(source) {
     if (token.type === "blockquote_open") quoted++;
     if (token.type === "blockquote_close") quoted--;
     if (!["inline", "html_block", "fence", "code_block", "math_block", "hr"].includes(token.type)) continue;
-    const text2 = token.content.replace(new RegExp(COLOR_COMMENT.source, "g"), "").replace(/^\[[ xX]\]([ \t\r\n]+|$)/, "").split("\n").map((l) => l.trim()).join(" ").trim();
+    const text2 = token.content.replace(META_ANYWHERE, "").replace(/^\[[ xX]\]([ \t\r\n]+|$)/, "").split("\n").map((l) => l.trim()).join(" ").trim();
     if (text2 || token.type !== "inline") out.push(`${quoted} ${token.type === "inline" ? "" : token.type} ${text2}`);
   }
   return out;
@@ -27276,27 +27357,33 @@ function merge2(source, id, targetId) {
   const box = found.type === "item" && found.checked === null && node.checked !== null && found.textStart === found.start;
   const closing = atx ? /[ \t]+#+[ \t]*$/.exec(body)?.[0] ?? "" : "";
   const color = text2 ? target.color ?? node.color : null;
+  const fg = text2 ? target.fg ?? node.fg : null;
+  const size = text2 ? target.size ?? node.size : null;
+  const uid = text2 ? target.uid ?? node.uid : null;
   const count = found.type === "heading" ? atx ? 1 : found.textEnd - found.textStart - 1 : Math.max(1, found.textEnd - found.textStart);
   lines.splice(
     found.textStart,
     count,
-    prefix + (box ? `[${node.checked ? "x" : " "}] ` : "") + text2 + colorComment(color) + closing + first.slice(body.length)
+    prefix + (box ? `[${node.checked ? "x" : " "}] ` : "") + text2 + metaComment({ color, fg, size, uid, pos: target.pos }) + closing + first.slice(body.length)
   );
   const expected = shapeOf(doc.root, target);
   const to = shapeAt(expected, targetId);
   const siblings = shapeAt(expected, node.parent.id).children;
   const moved = shapeAt(expected, id);
   siblings.splice(indexOf(id), 1);
-  const split = (children) => {
+  const split2 = (children) => {
     const n = children.findIndex((c) => c.type === "heading");
     return n < 0 ? [children, []] : [children.slice(0, n), children.slice(n)];
   };
-  const [mine, mySubs] = split(to.children);
-  const [theirs, theirSubs] = split(moved.children);
+  const [mine, mySubs] = split2(to.children);
+  const [theirs, theirSubs] = split2(moved.children);
   theirSubs.forEach((s) => shiftLevels(s, delta));
   to.children = [...mine, ...theirs, ...mySubs, ...theirSubs];
   to.text = text2;
   to.color = color;
+  to.fg = fg;
+  to.size = size;
+  to.uid = uid;
   if (box) to.checked = node.checked;
   const result = verify(doc, lines, expected);
   const wanted = contents(source);
@@ -27321,23 +27408,54 @@ function mergeWithPrevious(source, id) {
   if (!previous) throw new EditRefused("There is no previous sibling");
   return merge2(source, id, previous.id);
 }
-function setColor(source, id, color) {
-  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused("Unknown colour");
+function setMeta(source, id, patch) {
   const doc = parse(source);
   const node = get(doc, id);
-  if (!isContainer(node) || !node.text) throw new EditRefused("Colour headings and list items that have a title");
+  if (!isContainer(node) || !node.text) throw new EditRefused("Only headings and list items with a title can carry that");
   labelColumn(doc, node);
+  const meta = { color: node.color, fg: node.fg, size: node.size, uid: node.uid, pos: node.pos, ...patch };
   const atx = node.type === "heading" && isAtx(doc.lines[node.textStart]);
   const at = atx ? node.textStart : node.textEnd - (node.type === "heading" ? 2 : 1);
   const lines = [...doc.lines];
   const body = chomp(lines[at]);
   const tail = atx ? /([ \t]+#+)?[ \t]*$/ : /[ \t]*$/;
   const end = tail.exec(body)[0];
-  const label = body.slice(0, body.length - end.length).replace(new RegExp(`${COLOR_COMMENT.source}$`), "");
-  lines[at] = label + colorComment(color) + end + lines[at].slice(body.length);
+  const label = body.slice(0, body.length - end.length).replace(META_AT_END, "");
+  lines[at] = label + metaComment(meta) + end + lines[at].slice(body.length);
   const expected = shapeOf(doc.root, node);
-  shapeAt(expected, id).color = color;
+  const shape = shapeAt(expected, id);
+  shape.color = meta.color;
+  shape.fg = meta.fg;
+  shape.size = meta.size;
+  shape.uid = meta.uid;
+  shape.pos = meta.pos?.join() ?? "";
   return verify(doc, lines, expected);
+}
+function setColor(source, id, color) {
+  if (color && !BRANCH_COLORS.some((c) => c.color === color)) throw new EditRefused("Unknown colour");
+  return setMeta(source, id, { color });
+}
+function setTextColor(source, id, fg) {
+  if (fg && !/^#[0-9a-fA-F]{3,8}$/.test(fg)) throw new EditRefused("Unknown colour");
+  return setMeta(source, id, { fg });
+}
+function setTextSize(source, id, size) {
+  if (size && !TEXT_SIZES.includes(size)) throw new EditRefused("Unknown size");
+  return setMeta(source, id, { size });
+}
+function toggleTextStyle(source, id, style) {
+  const node = get(parse(source), id);
+  if (isContainer(node) && node.textEnd - node.textStart > (node.type === "heading" && !isAtx(parse(source).lines[node.textStart]) ? 2 : 1)) {
+    throw new EditRefused("Format a title of several lines in the Markdown pane");
+  }
+  return mark(source, id, (label) => {
+    const tail = /(?:[ \t]*<!--(?:(?!-->).)*-->|[ \t]+#+(?=[ \t]*$)|[ \t]|\\)*$/.exec(label.rest)[0];
+    const core = label.rest.slice(0, label.rest.length - tail.length);
+    if (!core) throw new EditRefused("This node has no text to format");
+    const next = toggleStyle(core, style);
+    if (textStyles(next)[style] === textStyles(core)[style]) throw new EditRefused("Format this title in the Markdown pane");
+    label.rest = next + tail;
+  });
 }
 function sameData(a, b) {
   if (a === b || Object.is(a, b)) return true;
@@ -27521,9 +27639,10 @@ function splitBranches(branches) {
   }
   return best;
 }
-function layout(root, mode) {
+function layout(root, mode, space = /* @__PURE__ */ new Map()) {
   const heights = /* @__PURE__ */ new Map();
-  const stack = (nodes) => nodes.reduce((sum, c) => sum + height(c), 0) + GAP_Y * Math.max(0, nodes.length - 1);
+  const stack = (nodes) => nodes.reduce((sum, c) => sum + outer(c), 0) + GAP_Y * Math.max(0, nodes.length - 1);
+  const outer = (node) => height(node) + (space.get(node.id)?.top ?? 0) + (space.get(node.id)?.bottom ?? 0);
   const height = (node) => {
     let value = heights.get(node);
     if (value === void 0) {
@@ -27533,22 +27652,22 @@ function layout(root, mode) {
     return value;
   };
   const placed = [];
-  const centre = { node: root, parent: null, side: 0, x: -root.w / 2, y: -root.h / 2 };
-  placed.push(centre);
+  const centre2 = { node: root, parent: null, side: 0, x: -root.w / 2, y: -root.h / 2 };
+  placed.push(centre2);
   const column = (nodes, parent, side) => {
     let top = parent.y + parent.node.h / 2 - stack(nodes) / 2;
     for (const node of nodes) {
       const x = side === 1 ? parent.x + parent.node.w + GAP_X : parent.x - GAP_X - node.w;
-      const item = { node, parent, side, x, y: top + (height(node) - node.h) / 2 };
+      const item = { node, parent, side, x, y: top + (space.get(node.id)?.top ?? 0) + (height(node) - node.h) / 2 };
       placed.push(item);
       if (!node.folded && node.children.length) column(node.children, item, side);
-      top += height(node) + GAP_Y;
+      top += outer(node) + GAP_Y;
     }
   };
   if (!root.folded) {
     const k = mode === "two-sided" ? splitBranches(root.children) : root.children.length;
-    column(root.children.slice(0, k), centre, 1);
-    column(root.children.slice(k), centre, -1);
+    column(root.children.slice(0, k), centre2, 1);
+    column(root.children.slice(k), centre2, -1);
   }
   return placed;
 }
@@ -27905,8 +28024,12 @@ var DEFAULTS = {
   title: "",
   theme: ""
 };
-function readOptions(frontmatter) {
-  const options = { ...DEFAULTS };
+function namedLayout(frontmatter) {
+  const options = readOptions(frontmatter, "");
+  return options.layout;
+}
+function readOptions(frontmatter, layoutDefault = DEFAULTS.layout) {
+  const options = { ...DEFAULTS, layout: layoutDefault };
   let data;
   try {
     data = parse2(frontmatter.replace(/^\uFEFF?---[ \t]*/, "").replace(/(---|\.\.\.)\s*$/, ""));
@@ -27951,7 +28074,12 @@ var SHORTCUTS = [
   ["Alt+Shift+0, Alt+Shift+1…5", "Fold to level 1, expand to level 1…5"],
   ["Ctrl/Cmd+Shift+1…5", "Toggle priority 1️⃣…5️⃣"],
   ["Ctrl/Cmd+Shift+X", "Toggle checkbox"],
-  ["Right-click", "Node menu"],
+  ["Ctrl/Cmd+B / I", "Bold / italic"],
+  ["Right-click", "Menu for a node, panel, relationship or the canvas"],
+  ["Ctrl/Cmd+L, or drag the dot", "Add a relationship"],
+  ["Shift/Cmd+click, Shift+drag", "Pick several nodes"],
+  ["Ctrl/Cmd+G", "Group picked nodes in a panel"],
+  ["Double-click empty space", "Add a standalone node"],
   ["Drag / Alt+drag", "Move / merge"],
   ["Ctrl/Cmd+Z, +Shift+Z, Ctrl+Y", "Undo / redo"],
   ["Ctrl/Cmd+0, Ctrl/Cmd+= / −", "Fit, zoom"],
@@ -27976,6 +28104,10 @@ function keyAction(event, left = false) {
     if (shiftKey && letter === "m") return "menu";
     if (shiftKey && letter === "x") return "check";
     if (!shiftKey && letter === "t") return "note";
+    if (!shiftKey && letter === "b") return "bold";
+    if (!shiftKey && letter === "i") return "italic";
+    if (!shiftKey && letter === "l") return "link";
+    if (!shiftKey && letter === "g") return "group";
     if (!shiftKey && letter === "f") return "search";
     if (!shiftKey && key === ".") return "menu";
     if (digit === "0" && !shiftKey) return "fit";
@@ -28026,9 +28158,44 @@ function foldToLevel(root, level) {
   visit3(root, 0);
   return folds;
 }
-function dropMode(at, alt, centre) {
+function dropMode(at, alt, centre2) {
   if (alt) return "merge";
-  return centre ? "child" : at < 0.28 ? "before" : at > 0.72 ? "after" : "child";
+  return centre2 ? "child" : at < 0.33 ? "before" : at > 0.67 ? "after" : "child";
+}
+var EDGE = 16;
+var BESIDE = 24;
+function dropTarget(boxes, x, y, alt) {
+  const on = boxes.find((b) => x >= b.x - 2 && x <= b.x + b.w + 2 && y >= b.y - 1 && y <= b.y + b.h + 1);
+  if (on) return { id: on.id, position: dropMode((y - on.y) / on.h, alt, !on.sibling) };
+  if (alt) return null;
+  const families = /* @__PURE__ */ new Map();
+  for (const box of boxes) {
+    if (!box.sibling) continue;
+    const key = `${box.parent}|${box.side}`;
+    families.set(key, [...families.get(key) ?? [], box]);
+  }
+  let best = null;
+  let nearest = Infinity;
+  for (const family of families.values()) {
+    family.sort((a, b) => a.y - b.y);
+    for (let i = 0; i <= family.length; i++) {
+      const above = family[i - 1];
+      const below = family[i];
+      const top = above ? above.y + above.h : below.y - EDGE;
+      const bottom = below ? below.y : above.y + above.h + EDGE;
+      if (y < top || y > bottom) continue;
+      const near = [above, below].filter((b) => !!b);
+      const left = Math.min(...near.map((b) => b.x));
+      const right = Math.max(...near.map((b) => b.x + b.w));
+      const beside = Math.max(0, left - x, x - right);
+      if (beside > BESIDE) continue;
+      const off = beside + Math.min(y - top, bottom - y);
+      if (off >= nearest) continue;
+      nearest = off;
+      best = above && (!below || y - top < bottom - y) ? { id: above.id, position: "after" } : { id: below.id, position: "before" };
+    }
+  }
+  return best;
 }
 
 // src/core/search.ts
@@ -28038,10 +28205,536 @@ function searchNodes(doc, query) {
   if (!wanted.trim()) return [];
   return [...doc.nodes.values()].filter((node) => node.type !== "root" && [node.text, noteText(doc, node), ...node.callouts.flatMap((c) => [c.header, c.text])].some((text2) => fold(text2).includes(wanted))).map((node) => node.id);
 }
+
+// src/core/diagram.ts
+var diagram_exports = {};
+__export(diagram_exports, {
+  FLOAT: () => FLOAT,
+  addFloating: () => addFloating,
+  addGroup: () => addGroup,
+  addLink: () => addLink,
+  addToGroup: () => addToGroup,
+  assemble: () => assemble,
+  edit: () => edit,
+  editPair: () => editPair,
+  isFloating: () => isFloating,
+  isFloatingRoot: () => isFloatingRoot,
+  merge: () => merge3,
+  mergeIntoParent: () => mergeIntoParent2,
+  mergeWithPrevious: () => mergeWithPrevious2,
+  moveFloating: () => moveFloating,
+  readDiagram: () => readDiagram,
+  removeFromGroup: () => removeFromGroup,
+  removeLink: () => removeLink,
+  split: () => split,
+  ungroup: () => ungroup,
+  updateGroup: () => updateGroup,
+  updateLink: () => updateLink
+});
+var OPEN = "<!-- branchmd:floating -->";
+var CLOSE = "<!-- /branchmd:floating -->";
+var DATA = "<!-- branchmd:diagram";
+var FLOAT = "f:";
+var isFloating = (id) => id.startsWith(FLOAT);
+var isFloatingRoot = (id) => isFloating(id) && id.slice(FLOAT.length).split(".").length === 2;
+var refuse = (message) => new EditRefused(message);
+function readData(block2) {
+  const data = { groups: [], links: [] };
+  const str = (v) => typeof v === "string" ? v : "";
+  const list2 = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  const lines = block2.split(/\r?\n|\r/).map((l) => l.trim()).filter(Boolean);
+  if (lines.shift() !== DATA || lines.pop() !== "-->") return null;
+  for (const line of lines) {
+    let item;
+    try {
+      item = JSON.parse(line);
+    } catch {
+      return null;
+    }
+    if (str(item?.group)) {
+      data.groups.push({ id: item.group, title: str(item.title), members: list2(item.members), branches: list2(item.branches), color: str(item.color) });
+    } else if (str(item?.link) && str(item.from) && str(item.to)) {
+      const dir = item.dir === "both" || item.dir === "none" ? item.dir : "forward";
+      data.links.push({ id: item.link, from: item.from, to: item.to, label: str(item.label), dir, dashed: item.dashed === true, color: str(item.color) });
+    } else return null;
+  }
+  return data;
+}
+function writeData(data, eol) {
+  const json = (value) => JSON.stringify(value).replaceAll(">", "\\u003e");
+  const rows = [
+    ...data.groups.map((g) => json({ group: g.id, title: g.title, members: g.members, branches: g.branches, color: g.color })),
+    ...data.links.map((l) => json({ link: l.id, from: l.from, to: l.to, label: l.label, dir: l.dir, dashed: l.dashed, color: l.color }))
+  ];
+  return rows.length ? [DATA, ...rows, "-->"].map((l) => l + eol).join("") : "";
+}
+var blankLine = (line) => line !== void 0 && /^[ \t]*\r?\n?$|^\r$/.test(line);
+function split(source) {
+  const eol = /\r\n/.test(source) ? "\r\n" : "\n";
+  const parts = { body: source, floating: "", data: { groups: [], links: [] }, broken: "", eol };
+  if (!source.includes("branchmd:")) return parts;
+  const lines = splitLines(source);
+  const skip = parse(source).bodyStart;
+  const blocks = blockMd.parse(lines.slice(skip).join("").replace(/^\uFEFF/, ""), {}).filter((t) => t.type === "html_block" && t.level === 0 && t.map).map((t) => ({ text: t.content.trim(), start: t.map[0] + skip, end: t.map[1] + skip }));
+  const cuts = [];
+  const open = blocks.find((b) => b.text === OPEN);
+  const close = open && blocks.find((b) => b.text === CLOSE && b.start >= open.end);
+  if (open && close) {
+    let from = open.end;
+    let to = close.start;
+    while (from < to && blankLine(lines[from])) from++;
+    while (to > from && blankLine(lines[to - 1])) to--;
+    parts.floating = lines.slice(from, to).join("");
+    cuts.push([open.start, close.start + 1]);
+  }
+  const data = blocks.find((b) => b.text.startsWith(DATA) && b.text.endsWith("-->"));
+  if (data) {
+    let end = data.end;
+    while (end > data.start + 1 && blankLine(lines[end - 1])) end--;
+    const block2 = lines.slice(data.start, end).join("");
+    const read = readData(block2.trim());
+    if (read) parts.data = read;
+    else parts.broken = block2;
+    cuts.push([data.start, end]);
+  }
+  for (const [start, end] of cuts.sort((a, b) => b[0] - a[0])) {
+    lines.splice(start, end - start);
+    if (blankLine(lines[start - 1]) && (start >= lines.length || blankLine(lines[start]))) lines.splice(start - 1, 1);
+  }
+  parts.body = lines.join("");
+  return parts;
+}
+function assemble({ body, floating, data, broken, eol }) {
+  let out = body;
+  const add = (block2) => {
+    if (out) out += (/[\r\n]$/.test(out) ? "" : eol) + eol;
+    out += block2;
+  };
+  const line = (text2) => /[\r\n]$/.test(text2) ? text2 : text2 + eol;
+  if (floating.trim()) add(line(OPEN) + eol + line(floating) + eol + line(CLOSE));
+  const written = broken ? line(broken) : writeData(data, eol);
+  if (written) add(written);
+  return out;
+}
+function write(parts) {
+  const text2 = assemble(parts);
+  const again = split(text2);
+  const shape = (p) => JSON.stringify([p.body.trimEnd(), p.floating.trim(), p.broken.trim(), p.broken ? null : p.data]);
+  if (shape(again) !== shape(parts)) {
+    throw refuse("The diagram cannot be written after this document; close any open code fence or comment at its end");
+  }
+  return text2;
+}
+function readDiagram(source) {
+  const parts = split(source);
+  const doc = parse(parts.body);
+  const float3 = parse(parts.floating);
+  for (const node of float3.nodes.values()) node.id = FLOAT + node.id;
+  float3.nodes = new Map([...float3.nodes.values()].map((n) => [n.id, n]));
+  const nodes = new Map([...doc.nodes, ...float3.nodes]);
+  const byUid = /* @__PURE__ */ new Map();
+  for (const node of nodes.values()) if (node.uid && !byUid.has(node.uid)) byUid.set(node.uid, node.id);
+  const at = parts.floating ? source.indexOf(parts.floating, source.indexOf(OPEN)) : -1;
+  const floatLine = at < 0 ? Infinity : splitLines(source.slice(0, at)).length;
+  return { doc, float: float3, floatLine, data: parts.data, broken: !!parts.broken, nodes, byUid };
+}
+var sideOf = (id) => isFloating(id) ? "floating" : "body";
+var local = (id) => isFloating(id) ? id.slice(FLOAT.length) : id;
+var global = (side, id) => id && side === "floating" ? id === "0" ? null : FLOAT + id : id;
+var uidsOf = (text2) => new Set([...parse(text2).nodes.values()].flatMap((n) => n.uid ? [n.uid] : []));
+var referenced = (data) => /* @__PURE__ */ new Set([
+  ...data.groups.flatMap((g) => [...g.members, ...g.branches]),
+  ...data.links.flatMap((l) => [l.from, l.to])
+]);
+function forget(data, gone) {
+  const emptied = /* @__PURE__ */ new Set();
+  for (const group of data.groups) {
+    const before = group.members.length + group.branches.length;
+    group.members = group.members.filter((m) => !gone.has(m));
+    group.branches = group.branches.filter((m) => !gone.has(m));
+    if (before && !group.members.length && !group.branches.length) emptied.add(group.id);
+  }
+  data.groups = data.groups.filter((g) => !emptied.has(g.id));
+  data.links = data.links.filter((l) => !gone.has(l.from) && !gone.has(l.to) && !emptied.has(l.from) && !emptied.has(l.to));
+}
+function release(parts, was) {
+  const now = referenced(parts.data);
+  for (const uid of was) {
+    if (now.has(uid)) continue;
+    for (const side of ["body", "floating"]) {
+      const node = [...parse(parts[side]).nodes.values()].find((n) => n.uid === uid);
+      if (node) parts[side] = setMeta(parts[side], node.id, { uid: null }).text;
+    }
+  }
+}
+function edit(source, id, op) {
+  const parts = split(source);
+  const side = sideOf(id);
+  const before = uidsOf(parts[side]);
+  const result = op(parts[side], local(id));
+  const after = uidsOf(result.text);
+  parts[side] = result.text;
+  const gone = new Set([...before].filter((u) => !after.has(u)));
+  if (gone.size && !parts.broken) {
+    const was = referenced(parts.data);
+    forget(parts.data, gone);
+    release(parts, was);
+  }
+  return { text: write(parts), id: global(side, result.id) };
+}
+function editPair(source, id, targetId, op) {
+  if (sideOf(id) !== sideOf(targetId)) throw refuse("Standalone nodes and the main map cannot be moved into each other yet");
+  return edit(source, id, (part, own) => op(part, own, local(targetId)));
+}
+function merge3(source, id, targetId) {
+  const { nodes } = readDiagram(source);
+  const from = nodes.get(id)?.uid;
+  const to = nodes.get(targetId)?.uid;
+  let text2 = source;
+  const was = referenced(split(source).data);
+  if (from && to && from !== to) {
+    const parts2 = split(source);
+    const swap = (value) => value === from ? to : value;
+    for (const g of parts2.data.groups) {
+      g.members = [...new Set(g.members.map(swap))];
+      g.branches = [...new Set(g.branches.map(swap))];
+    }
+    parts2.data.links = parts2.data.links.map((l) => ({ ...l, from: swap(l.from), to: swap(l.to) })).filter((l) => l.from !== l.to);
+    text2 = write(parts2);
+  }
+  const result = editPair(text2, id, targetId, merge2);
+  const parts = split(result.text);
+  if (parts.broken) return result;
+  release(parts, was);
+  return { text: write(parts), id: result.id };
+}
+function mergeIntoParent2(source, id) {
+  const parent = readDiagram(source).nodes.get(id)?.parent;
+  if (!parent || parent.type === "root") throw refuse("There is no parent to merge into");
+  return merge3(source, id, parent.id);
+}
+function mergeWithPrevious2(source, id) {
+  const node = readDiagram(source).nodes.get(id);
+  const previous = node?.parent?.children[node.parent.children.indexOf(node) - 1];
+  if (!previous || isFloatingRoot(id)) throw refuse("There is no previous sibling");
+  return merge3(source, id, previous.id);
+}
+function change(source, act) {
+  const parts = split(source);
+  if (parts.broken) throw refuse("Fix the branchmd:diagram block in the Markdown first");
+  const was = referenced(parts.data);
+  const id = act(parts, was);
+  release(parts, was);
+  return { text: write(parts), id };
+}
+var nextId = (prefix, used) => {
+  let n = 1;
+  while (used.has(`${prefix}${n}`)) n++;
+  return `${prefix}${n}`;
+};
+function ensureUid(parts, treeId) {
+  const side = sideOf(treeId);
+  const node = parse(parts[side]).nodes.get(local(treeId));
+  if (!node || node.type !== "item" && node.type !== "heading") {
+    throw refuse("Only headings and list items can be linked or grouped");
+  }
+  if (node.uid) return node.uid;
+  const used = /* @__PURE__ */ new Set([...uidsOf(parts.body), ...uidsOf(parts.floating), ...referenced(parts.data)]);
+  const uid = nextId(side === "body" ? "n" : "f", used);
+  parts[side] = setMeta(parts[side], node.id, { uid }).text;
+  return uid;
+}
+var endId = (parts, end) => {
+  if ("node" in end) return ensureUid(parts, end.node);
+  if (!parts.data.groups.some((g) => g.id === end.group)) throw refuse("That panel no longer exists");
+  return end.group;
+};
+function addLink(source, from, to, label = "") {
+  if (JSON.stringify(from) === JSON.stringify(to)) throw refuse("A relationship needs two different ends");
+  return change(source, (parts) => {
+    const link2 = { id: "", from: endId(parts, from), to: endId(parts, to), label, dir: "forward", dashed: false, color: "" };
+    link2.id = nextId("r", new Set(parts.data.links.map((l) => l.id)));
+    parts.data.links.push(link2);
+    return link2.id;
+  });
+}
+function updateLink(source, id, patch) {
+  return change(source, (parts) => {
+    const link2 = parts.data.links.find((l) => l.id === id);
+    if (!link2) throw refuse("That relationship no longer exists");
+    Object.assign(link2, patch);
+    return id;
+  });
+}
+function removeLink(source, id) {
+  return change(source, (parts) => {
+    parts.data.links = parts.data.links.filter((l) => l.id !== id);
+    return null;
+  });
+}
+function addGroup(source, ids, branch = false, title = "Group") {
+  if (!ids.length) throw refuse("Select the nodes to group first");
+  return change(source, (parts) => {
+    const uids = [...new Set(ids.map((id) => ensureUid(parts, id)))];
+    const group = { id: nextId("g", new Set(parts.data.groups.map((g) => g.id))), title, members: branch ? [] : uids, branches: branch ? uids : [], color: "" };
+    parts.data.groups.push(group);
+    return group.id;
+  });
+}
+var groupOf = (parts, id) => {
+  const group = parts.data.groups.find((g) => g.id === id);
+  if (!group) throw refuse("That panel no longer exists");
+  return group;
+};
+function updateGroup(source, id, patch) {
+  return change(source, (parts) => {
+    Object.assign(groupOf(parts, id), patch);
+    return id;
+  });
+}
+function addToGroup(source, id, ids) {
+  return change(source, (parts) => {
+    const group = groupOf(parts, id);
+    for (const node of ids) {
+      const uid = ensureUid(parts, node);
+      if (!group.members.includes(uid) && !group.branches.includes(uid)) group.members.push(uid);
+    }
+    return id;
+  });
+}
+function removeFromGroup(source, id, ids) {
+  const { nodes } = readDiagram(source);
+  const uids = new Set(ids.map((n) => nodes.get(n)?.uid));
+  return change(source, (parts) => {
+    const group = groupOf(parts, id);
+    if (![...group.members, ...group.branches].some((m) => uids.has(m))) {
+      throw refuse("Those nodes are not in the panel on their own; a node inside a grouped branch stays with it");
+    }
+    group.members = group.members.filter((m) => !uids.has(m));
+    group.branches = group.branches.filter((m) => !uids.has(m));
+    if (!group.members.length && !group.branches.length) throw refuse("That would empty the panel; use Ungroup");
+    return id;
+  });
+}
+function ungroup(source, id) {
+  return change(source, (parts) => {
+    groupOf(parts, id);
+    parts.data.groups = parts.data.groups.filter((g) => g.id !== id);
+    parts.data.links = parts.data.links.filter((l) => l.from !== id && l.to !== id);
+    return null;
+  });
+}
+var coordinates = (x, y) => [Math.round(x) || 0, Math.round(y) || 0];
+function addFloating(source, x, y, label = "New node") {
+  const parts = split(source);
+  const text2 = cleanLabel(label) || "New node";
+  const [px, py] = coordinates(x, y);
+  const before = parts.floating && !/[\r\n]$/.test(parts.floating) ? parts.floating + parts.eol : parts.floating;
+  const count = parse(before).root.children.length;
+  parts.floating = `${before}- ${text2} <!-- floating:${px},${py} -->${parts.eol}`;
+  const added = parse(parts.floating).root.children;
+  if (added.length !== count + 1) throw refuse("A standalone node cannot be added after what is in that block; edit it in the Markdown pane");
+  return { text: write(parts), id: FLOAT + added[count].id };
+}
+function moveFloating(source, id, x, y) {
+  if (!isFloatingRoot(id)) throw refuse("Only standalone nodes are placed freely");
+  return edit(source, id, (part, own) => setMeta(part, own, { pos: coordinates(x, y) }));
+}
+
+// src/core/shapes.ts
+function panelSpace(groups, ids) {
+  const space = /* @__PURE__ */ new Map();
+  const room = (id) => space.get(id) ?? space.set(id, { top: 0, bottom: 0 }).get(id);
+  for (const group of groups) {
+    const families = /* @__PURE__ */ new Map();
+    for (const uid of [...group.members, ...group.branches]) {
+      const id = ids[uid];
+      if (!id) continue;
+      const parent = id.slice(0, id.lastIndexOf("."));
+      families.set(parent, [...families.get(parent) ?? [], id]);
+    }
+    for (const family of families.values()) {
+      family.sort((a, b) => Number(a.slice(a.lastIndexOf(".") + 1)) - Number(b.slice(b.lastIndexOf(".") + 1)));
+      room(family[0]).top += PANEL_PAD + PANEL_TITLE;
+      room(family[family.length - 1]).bottom += PANEL_PAD;
+    }
+  }
+  return space;
+}
+function layoutAll(root, floats, mode, space = /* @__PURE__ */ new Map()) {
+  const placed = layout(root, mode, space);
+  for (const { tree, x, y } of floats) {
+    const own = layout(tree, "right", space);
+    const dx = x - own[0].x;
+    const dy = y - own[0].y;
+    for (const item of own) {
+      item.x += dx;
+      item.y += dy;
+      placed.push(item);
+    }
+  }
+  return placed;
+}
+var union = (rects) => {
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+  return { x, y, w: Math.max(...rects.map((r) => r.x + r.w)) - x, h: Math.max(...rects.map((r) => r.y + r.h)) - y };
+};
+var PANEL_PAD = 10;
+var PANEL_TITLE = 20;
+function shapes(placed, ids, groups, links, at = (item) => item) {
+  const byId = new Map(placed.map((p) => [p.node.id, p]));
+  const rect = (item) => ({ ...at(item), w: item.node.w, h: item.node.h });
+  const drawn = (uid) => {
+    let id = ids[uid];
+    while (id) {
+      const item = byId.get(id);
+      if (item) return item;
+      id = id.includes(".") ? id.slice(0, id.lastIndexOf(".")) : void 0;
+    }
+    return void 0;
+  };
+  const panels = [];
+  for (const group of groups) {
+    const rects = [];
+    for (const uid of group.members) {
+      const item = drawn(uid);
+      if (item) rects.push(rect(item));
+    }
+    for (const uid of group.branches) {
+      const head = drawn(uid);
+      if (!head) continue;
+      const own = head.node.id;
+      if (own !== ids[uid]) rects.push(rect(head));
+      else rects.push(...placed.filter((p) => p.node.id === own || p.node.id.startsWith(`${own}.`)).map(rect));
+    }
+    if (!rects.length) continue;
+    const box = union(rects);
+    panels.push({
+      group,
+      rect: { x: box.x - PANEL_PAD, y: box.y - PANEL_PAD - PANEL_TITLE, w: box.w + PANEL_PAD * 2, h: box.h + PANEL_PAD * 2 + PANEL_TITLE }
+    });
+  }
+  panels.sort((a, b) => b.rect.w * b.rect.h - a.rect.w * a.rect.h);
+  const end = (value) => {
+    const panel = panels.find((p) => p.group.id === value);
+    if (panel) return { key: value, rect: panel.rect };
+    const item = drawn(value);
+    return item ? { key: item.node.id, rect: rect(item) } : null;
+  };
+  const found = links.flatMap((link2) => {
+    const from = end(link2.from);
+    const to = end(link2.to);
+    return from && to && from.key !== to.key ? [{ link: link2, from, to, pair: [from.key, to.key].sort().join(" ") }] : [];
+  });
+  const curves = found.map((item) => {
+    const same = found.filter((f) => f.pair === item.pair);
+    const offset = (same.indexOf(item) - (same.length - 1) / 2) * 34;
+    return curve(item.link, item.from.rect, item.to.rect, offset, item.from.key > item.to.key);
+  });
+  const boxes = placed.map(rect);
+  for (const curve2 of curves) {
+    if (!curve2.link.label) continue;
+    const w = curve2.link.label.length * 7 + 14;
+    const clear = [0.5, 0.38, 0.62, 0.28, 0.72, 0.18, 0.82].map((t) => bezierAt(curve2.points, t)).find(([x, y]) => !boxes.some((b) => x + w / 2 > b.x && x - w / 2 < b.x + b.w && y + 10 > b.y && y - 10 < b.y + b.h));
+    if (clear) curve2.mid = clear;
+  }
+  return { panels, curves };
+}
+var contains = (a, b) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
+var centre = (r) => [r.x + r.w / 2, r.y + r.h / 2];
+function bezierAt(points, t) {
+  const [a, b, c, d] = points;
+  const u = 1 - t;
+  return [0, 1].map((i) => u ** 3 * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t ** 3 * d[i]);
+}
+function arrow(tip, from) {
+  const length = Math.hypot(tip[0] - from[0], tip[1] - from[1]) || 1;
+  const [x, y] = [(tip[0] - from[0]) / length, (tip[1] - from[1]) / length];
+  const back = [tip[0] - x * 9, tip[1] - y * 9];
+  return `M${tip[0]},${tip[1]}L${back[0] - y * 4.5},${back[1] + x * 4.5}L${back[0] + y * 4.5},${back[1] - x * 4.5}Z`;
+}
+function curve(link2, a, b, offset, flipped) {
+  const ca = centre(a);
+  const cb = centre(b);
+  let p0, p3, n0, n3;
+  if (contains(a, b) || contains(b, a)) {
+    p0 = [a.x + a.w, ca[1]];
+    p3 = [b.x + b.w, cb[1]];
+    n0 = n3 = [1, 0];
+  } else {
+    const gapX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+    const gapY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+    if (gapX >= gapY) {
+      const s = cb[0] >= ca[0] ? 1 : -1;
+      p0 = [ca[0] + s * a.w / 2, ca[1]];
+      p3 = [cb[0] - s * b.w / 2, cb[1]];
+      n0 = [s, 0];
+      n3 = [-s, 0];
+    } else {
+      const s = cb[1] >= ca[1] ? 1 : -1;
+      p0 = [ca[0], ca[1] + s * a.h / 2];
+      p3 = [cb[0], cb[1] - s * b.h / 2];
+      n0 = [0, s];
+      n3 = [0, -s];
+    }
+  }
+  const length = Math.hypot(cb[0] - ca[0], cb[1] - ca[1]) || 1;
+  const side = flipped ? -1 : 1;
+  const bend = [-(cb[1] - ca[1]) / length * side * offset, (cb[0] - ca[0]) / length * side * offset];
+  const reach = Math.min(140, Math.max(36, Math.hypot(p3[0] - p0[0], p3[1] - p0[1]) / 2));
+  const c12 = [p0[0] + n0[0] * reach + bend[0], p0[1] + n0[1] * reach + bend[1]];
+  const c2 = [p3[0] + n3[0] * reach + bend[0], p3[1] + n3[1] * reach + bend[1]];
+  const points = [p0, c12, c2, p3];
+  const arrows = [];
+  if (link2.dir !== "none") arrows.push(arrow(p3, c2));
+  if (link2.dir === "both") arrows.push(arrow(p0, c12));
+  return { link: link2, points, arrows, mid: bezierAt(points, 0.5), d: `M${p0}C${c12} ${c2} ${p3}` };
+}
+
+// src/ui/view-state.ts
+var VIEW_KEY = "view-state";
+var VIEW_LIMIT = 60;
+function identity(text2, name, branches) {
+  const source = text2.replace(/\r\n?/g, "\n");
+  let hash = 2166136261;
+  for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 16777619);
+  return { hash: `${source.length}:${(hash >>> 0).toString(36)}`, name, branches: branches.slice(0, 20) };
+}
+function alike(a, b) {
+  if (!a.name || a.name !== b.name) return false;
+  const shared = a.branches.filter((branch) => b.branches.includes(branch)).length;
+  return shared * 2 >= Math.max(a.branches.length, b.branches.length);
+}
+function viewStore(storage) {
+  const read = () => {
+    try {
+      const list2 = JSON.parse(storage.getItem(VIEW_KEY) ?? "[]");
+      return Array.isArray(list2) ? list2.filter((e) => e && typeof e.state === "object" && Array.isArray(e.branches)) : [];
+    } catch {
+      return [];
+    }
+  };
+  return {
+    /** `id` is what to save under. A file only recognised by its outline gets its own, so the other keeps its state. */
+    load(file) {
+      const entries = read();
+      const exact = entries.find((e) => e.hash === file.hash);
+      const found = exact ?? entries.find((e) => alike(e, file));
+      return { id: exact?.id ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, state: found?.state ?? {} };
+    },
+    save(id, file, state) {
+      const entries = [{ ...file, id, state }, ...read().filter((e) => e.id !== id)].slice(0, VIEW_LIMIT);
+      try {
+        storage.setItem(VIEW_KEY, JSON.stringify(entries));
+      } catch {
+      }
+    }
+  };
+}
 export {
   BRANCH_COLORS,
   CALLOUT_TYPES,
-  COLOR_COMMENT,
   DEFAULTS,
   EditRefused,
   FLAGS,
@@ -28049,39 +28742,53 @@ export {
   GAP_Y,
   ICONS,
   ITEM_PREFIX,
+  META_ANYWHERE,
+  META_AT_END,
   PALETTE,
+  PANEL_PAD,
+  PANEL_TITLE,
   PRIORITIES,
   SHORTCUTS,
+  TEXT_SIZES,
   THEMES,
+  VIEW_KEY,
+  VIEW_LIMIT,
   addChild,
   addSibling,
   addSiblingBefore,
+  bezierAt,
   bounds,
   chomp,
   cleanLabel,
   clearIcons,
-  colorComment,
   columns,
+  diagram_exports as diagram,
   dropMode,
+  dropTarget,
   foldToLevel,
+  identity,
   indentNode,
   isBlank,
   joinLabel,
   keyAction,
   layout,
+  layoutAll,
   leading,
   linkPath,
   merge2 as merge,
   mergeIntoParent,
   mergeText,
   mergeWithPrevious,
+  metaComment,
   move,
   moveStep,
+  namedLayout,
   navigate,
   nodeAtLine,
   noteText,
   numberChildren,
   outdentNode,
+  panelSpace,
   parse,
   readOptions,
   remove,
@@ -28090,16 +28797,26 @@ export {
   setCallout,
   setColor,
   setFlag,
+  setMeta,
   setNote,
+  setTextColor,
+  setTextSize,
   setTheme,
+  shapes,
   splitBranches,
   splitLabel,
   splitLines,
+  splitMeta,
   textChange,
+  textStyles,
   themeById,
   toggleCheck,
   toggleIcon,
+  toggleStyle,
+  toggleTextStyle,
+  union,
   unnumberChildren,
   viewRoot,
+  viewStore,
   wrapParent
 };

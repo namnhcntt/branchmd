@@ -54,6 +54,8 @@ details > div button { text-align: left; }
 #popover textarea { resize: vertical; }
 #popover > div { display: flex; gap: 6px; }
 #popover > div span { flex: 1; }
+#popover .format { gap: 2px; }
+#popover .format button { min-width: 30px; }
 #popover button { border-color: var(--orca-border, #ccc); }
 @keyframes pop { from { opacity: 0; scale: 0.96; } }
 #menu, #popover, #help, details > div { animation: pop 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -64,3 +66,20 @@ button, summary { transition: background-color 0.12s ease-out, border-color 0.12
 #search input { font: inherit; color: inherit; width: 240px; min-width: 0; flex: 1; background: var(--orca-background, #fff); border: 1px solid var(--orca-border, #ccc); border-radius: 6px; padding: 3px 7px; }
 #search output { min-width: 44px; text-align: center; color: var(--orca-muted-foreground, #777); }
 @media (prefers-reduced-motion: reduce) { #search { animation: none; } }
+#marquee { position: absolute; z-index: 3; pointer-events: none; border: 1px solid var(--orca-ring, #3b82f6); background: color-mix(in srgb, var(--orca-ring, #3b82f6) 12%, transparent); }
+#hint { position: absolute; z-index: 5; left: 50%; bottom: 10px; transform: translateX(-50%); pointer-events: none; white-space: nowrap; padding: 3px 10px; border-radius: 6px; background: var(--orca-primary, #2563eb); color: var(--orca-primary-foreground, #fff); font-size: 12px; }
+/* Actions for what is selected, floating over the top of the map. */
+#bar { position: absolute; z-index: 3; top: 8px; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: thin; display: flex; align-items: center; gap: 2px; padding: 3px 4px; white-space: nowrap; pointer-events: auto; user-select: none; touch-action: pan-x; background: var(--orca-card, #fff); color: var(--orca-foreground, #111); border: 1px solid var(--orca-border, #ccc); border-radius: 10px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.16); }
+#search:not([hidden]) ~ #bar { top: 52px; }
+#bar > * { flex: none; }
+#bar .sep { width: 1px; height: 18px; margin: 0 3px; background: var(--orca-border, #ddd); }
+#bar .segment { display: inline-flex; border: 1px solid var(--orca-border, #ccc); border-radius: 7px; overflow: hidden; }
+#bar .segment button { border-radius: 0; border: 0; }
+#bar button:hover { background: var(--orca-muted, #eee); color: var(--orca-foreground, #111); }
+#bar button[aria-pressed='true'] { background: color-mix(in srgb, var(--orca-ring, #3b82f6) 22%, transparent); }
+#bar button:disabled { opacity: 0.4; cursor: default; background: transparent; }
+#bar button.dot { width: 20px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+#bar .dot span { width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 1px solid var(--orca-border, #ccc); }
+#bar .dot[aria-pressed='true'] span { outline: 2px solid var(--orca-ring, #3b82f6); outline-offset: 1px; }
+@media (any-pointer: coarse) { #bar button { min-height: 34px; } #bar button.dot { width: 26px; } }
+#rename { z-index: 6; }

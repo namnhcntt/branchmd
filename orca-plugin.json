@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "branchmd",
   "name": "BranchMD",
-  "version": "0.3.1",
-  "description": "Two-way Markdown mind-map editor with balanced two-sided layout, MindManager-style keyboard navigation, drag move/merge, notes, callouts, flags/icons & themes (Markmap-compatible). Unofficial, community plugin.",
+  "version": "0.4.0",
+  "description": "Two-way Markdown mind-map editor with balanced two-sided layout, MindManager-style keyboard navigation, drag to reorder/move/merge, relationships, group panels, standalone nodes, per-node text styles, notes, callouts, flags/icons & themes (Markmap-compatible). Unofficial, community plugin.",
   "license": "MIT",
   "repository": "https://github.com/namnhcntt/branchmd",
   "homepage": "https://github.com/namnhcntt/branchmd",
@@ -55,6 +55,11 @@
       "path": "docs/screenshots/markers.png",
       "alt": "Mind map with flags, icons, numbered branches, a note badge, a warning callout and a custom branch colour",
       "caption": "Flags, icons, notes and callouts"
+    },
+    {
+      "path": "docs/screenshots/diagram.png",
+      "alt": "Mind map with labelled relationships, group panels, a standalone node and a bold red title under the selection toolbar",
+      "caption": "Relationships, panels and text styles"
     }
   ]
 }

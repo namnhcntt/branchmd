@@ -1,9 +1,12 @@
 import hljs from 'highlight.js/lib/common'
 import { md } from '../core/md.ts'
 import { splitLabel } from '../core/markers.ts'
+import { textStyles } from '../core/typography.ts'
 import { noteText, viewRoot, type CalloutType, type Doc, type MapNode } from '../core/parse.ts'
 import type { MapOptions } from '../core/options.ts'
 import type { ViewNode } from '../core/layout.ts'
+import type { DiagramDoc } from '../core/diagram.ts'
+import type { Extra } from './map.ts'
 import { themeById } from '../core/themes.ts'
 
 md.options.highlight = (code, language) =>
@@ -37,11 +40,18 @@ function html(node: MapNode, doc: Doc, title: string): string {
   const box = node.checked === null ? '' : `<span class="check${node.checked ? ' on' : ''}"></span>`
   const note = node.notes.length
     ? ` <span class="note-badge" title="${md.utils.escapeHtml(noteText(doc, node))}">📝</span>` : ''
-  return callouts(node) + box + (md.renderInline(node.text) || '&nbsp;') + note
+  let label = box + (md.renderInline(node.text) || '&nbsp;') + note
+  if (node.fg || node.size) {
+    label = `<div class="label${node.size ? ` size-${node.size}` : ''}"${node.fg ? ` style="color:${node.fg}"` : ''}>${label}</div>`
+  }
+  return callouts(node) + label
 }
 
 /** Turn a parsed document into what the map draws. `folds` holds the person's fold choices. */
-export function viewTree(doc: Doc, options: MapOptions, folds: Map<string, boolean>, theme: string): ViewNode {
+export function viewTree(
+  doc: Doc, options: MapOptions, folds: Map<string, boolean>, theme: string,
+  top: MapNode = viewRoot(doc), prefix = '', hue = 0
+): ViewNode {
   const palette = themeById(theme).palette
   let colors = 0
   // `inherited` is the colour an ancestor set for its whole branch.
@@ -62,7 +72,8 @@ export function viewTree(doc: Doc, options: MapOptions, folds: Map<string, boole
       children: node.children.map((child) => {
         // Flags, icons and numbers do not identify a node, so changing them keeps it folded.
         const name = child.type === 'heading' || child.type === 'item'
-          ? splitLabel(child.text, child.type === 'heading').rest
+          // Formatting a title does not make it another node.
+          ? textStyles(splitLabel(child.text, child.type === 'heading').rest).inner
           : child.text
         const n = seen.get(name) ?? 0
         seen.set(name, n + 1)
@@ -74,6 +85,17 @@ export function viewTree(doc: Doc, options: MapOptions, folds: Map<string, boole
       })
     }
   }
-  const top = viewRoot(doc)
-  return visit(top, 0, '', top.color ?? palette[0]!, top.color)
+  colors = hue
+  return visit(top, 0, prefix, top.color ?? palette[hue % palette.length]!, top.color)
+}
+
+/** The standalone trees, panels and relationships of a file. */
+export function viewExtra(model: DiagramDoc, options: MapOptions, folds: Map<string, boolean>, theme: string): Extra {
+  const floats = model.float.root.children.map((node, n) => {
+    // The `~` marks a standalone tree's fold keys, and tells the map how to draw its head.
+    const tree = viewTree(model.float, options, folds, theme, node, `~${n}`, n)
+    const [x, y] = node.pos ?? [-40, 160 + n * 50]
+    return { tree, x, y }
+  })
+  return { floats, groups: model.data.groups, links: model.data.links, ids: Object.fromEntries(model.byUid) }
 }

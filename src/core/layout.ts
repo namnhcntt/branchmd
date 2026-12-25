@@ -48,10 +48,14 @@ export function splitBranches(branches: ViewNode[]): number {
   return best
 }
 
-export function layout(root: ViewNode, mode: Layout): Placed[] {
+/** Extra room above and below a node's subtree, for the panels drawn around it. */
+export type Space = Map<string, { top: number; bottom: number }>
+
+export function layout(root: ViewNode, mode: Layout, space: Space = new Map()): Placed[] {
   const heights = new Map<ViewNode, number>()
   const stack = (nodes: ViewNode[]) =>
-    nodes.reduce((sum, c) => sum + height(c), 0) + GAP_Y * Math.max(0, nodes.length - 1)
+    nodes.reduce((sum, c) => sum + outer(c), 0) + GAP_Y * Math.max(0, nodes.length - 1)
+  const outer = (node: ViewNode): number => height(node) + (space.get(node.id)?.top ?? 0) + (space.get(node.id)?.bottom ?? 0)
   const height = (node: ViewNode): number => {
     let value = heights.get(node)
     if (value === undefined) {
@@ -68,10 +72,10 @@ export function layout(root: ViewNode, mode: Layout): Placed[] {
     let top = parent.y + parent.node.h / 2 - stack(nodes) / 2
     for (const node of nodes) {
       const x = side === 1 ? parent.x + parent.node.w + GAP_X : parent.x - GAP_X - node.w
-      const item: Placed = { node, parent, side, x, y: top + (height(node) - node.h) / 2 }
+      const item: Placed = { node, parent, side, x, y: top + (space.get(node.id)?.top ?? 0) + (height(node) - node.h) / 2 }
       placed.push(item)
       if (!node.folded && node.children.length) column(node.children, item, side)
-      top += height(node) + GAP_Y
+      top += outer(node) + GAP_Y
     }
   }
   if (!root.folded) {

@@ -1,5 +1,5 @@
 import { blockMd } from './md.ts'
-import { COLOR_COMMENT } from './themes.ts'
+import { splitMeta, type TextSize } from './meta.ts'
 
 export type NodeType = 'root' | 'heading' | 'item' | 'code' | 'table' | 'math'
 
@@ -33,6 +33,11 @@ export interface MapNode {
   checked: boolean | null
   /** The branch colour written after the label, which `text` leaves out. */
   color: string | null
+  fg: string | null
+  size: TextSize | null
+  /** The stable id and standalone position, also written after the label. */
+  uid: string | null
+  pos: [number, number] | null
   /** Line ranges of the plain paragraphs under the node, other than its label. */
   notes: [number, number][]
   callouts: Callout[]
@@ -82,7 +87,7 @@ function frontmatterEnd(lines: string[]): number {
 
 function makeNode(type: NodeType, start: number, end: number, parent: MapNode | null): MapNode {
   return {
-    id: '', type, level: 0, start, end, textStart: start, textEnd: end, text: '', checked: null, color: null, notes: [], callouts: [],
+    id: '', type, level: 0, start, end, textStart: start, textEnd: end, text: '', checked: null, color: null, fg: null, size: null, uid: null, pos: null, notes: [], callouts: [],
     indent: 0, contentCol: 0, marker: '', children: [], parent
   }
 }
@@ -176,11 +181,13 @@ export function parse(source: string): Doc {
   const nodes = new Map<string, MapNode>()
   const index = (node: MapNode, id: string) => {
     if (node.type === 'heading' || node.type === 'item') {
-      const color = new RegExp(`${COLOR_COMMENT.source}(?=[ \\t]*$)`).exec(node.text)
-      if (color) {
-        node.color = color[1]!
-        node.text = node.text.slice(0, color.index).trimEnd()
-      }
+      const meta = splitMeta(node.text)
+      node.text = meta.text
+      node.color = meta.color
+      node.fg = meta.fg
+      node.size = meta.size
+      node.uid = meta.uid
+      node.pos = meta.pos
     }
     node.id = id
     nodes.set(id, node)

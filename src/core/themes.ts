@@ -19,7 +19,3 @@ export const BRANCH_COLORS = [
   { color: '#3cb44b', name: 'Green' }, { color: '#00b8a9', name: 'Teal' }, { color: '#1e90ff', name: 'Blue' },
   { color: '#7b4dff', name: 'Violet' }, { color: '#f032e6', name: 'Magenta' }
 ]
-
-/** A branch colour, stored as an HTML comment at the end of the node's label. */
-export const COLOR_COMMENT = /[ \t]*<!--[ \t]*color:[ \t]*(#[0-9a-fA-F]{3,8})[ \t]*-->/
-export const colorComment = (color: string | null): string => (color ? ` <!-- color:${color} -->` : '')

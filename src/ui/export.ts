@@ -1,6 +1,6 @@
-import { bounds, type ViewNode } from '../core/layout.ts'
+import type { ViewNode } from '../core/layout.ts'
 import type { Layout } from '../core/options.ts'
-import { SVG, type MindMap } from './map.ts'
+import { SVG, type Extra, type MindMap } from './map.ts'
 import { exportCss, viewerScript } from '../generated/assets.ts'
 
 const VARIABLES = ['background', 'foreground', 'card', 'muted', 'border', 'primary', 'primary-foreground', 'ring', 'font-sans', 'font-mono']
@@ -22,7 +22,7 @@ const css = (map: MindMap) => exportCss(map.placed.some((p) => p.node.html.inclu
 
 export function toSvg(map: MindMap): { svg: string; width: number; height: number } {
   map.settle()
-  const box = bounds(map.placed)
+  const box = map.extent()
   const svg = map.svg.cloneNode(true) as SVGSVGElement
   svg.setAttribute('xmlns', SVG)
   svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`)
@@ -30,7 +30,10 @@ export function toSvg(map: MindMap): { svg: string; width: number; height: numbe
   svg.setAttribute('height', String(Math.ceil(box.height)))
   svg.classList.toggle('map-dark', map.svg.parentElement!.classList.contains('map-dark'))
   svg.querySelector('g')!.removeAttribute('transform')
-  svg.querySelectorAll('.selected, .match, .match-active').forEach((n) => n.classList.remove('selected', 'match', 'match-active'))
+  svg.querySelectorAll('.handle, .handle-hit, .fold-hit, .preview, .relation-hit, .relation-halo, .relation-anchor, .pill.empty, .insert-mark').forEach((n) => n.remove())
+  svg.classList.remove('moving')
+  svg.querySelectorAll('.hover').forEach((n) => n.classList.remove('hover'))
+  svg.querySelectorAll('.selected, .marked, .match, .match-active, .drop-link').forEach((n) => n.classList.remove('selected', 'marked', 'match', 'match-active', 'drop-link'))
   const style = document.createElementNS(SVG, 'style')
   style.textContent = `${themeCss(':root', map)}svg{background:var(--orca-background,#fff)}${css(map)}`
   svg.prepend(style)
@@ -56,8 +59,8 @@ export async function toPng(map: MindMap): Promise<ArrayBuffer> {
   return blob.arrayBuffer()
 }
 
-export function toHtml(map: MindMap, root: ViewNode, mode: Layout, maxWidth: number, title: string): string {
-  const data = JSON.stringify({ root, layout: mode, maxWidth }).replaceAll('<', '\\u003c')
+export function toHtml(map: MindMap, root: ViewNode, mode: Layout, maxWidth: number, title: string, extra: Extra): string {
+  const data = JSON.stringify({ root, layout: mode, maxWidth, extra }).replaceAll('<', '\\u003c')
   const dark = map.svg.parentElement!.classList.contains('map-dark') ? ' class="map-dark"' : ''
   const escaped = title.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   return `<!doctype html>

@@ -27,7 +27,12 @@ export const SHORTCUTS: [string, string][] = [
   ['Alt+Shift+0, Alt+Shift+1…5', 'Fold to level 1, expand to level 1…5'],
   ['Ctrl/Cmd+Shift+1…5', 'Toggle priority 1️⃣…5️⃣'],
   ['Ctrl/Cmd+Shift+X', 'Toggle checkbox'],
-  ['Right-click', 'Node menu'],
+  ['Ctrl/Cmd+B / I', 'Bold / italic'],
+  ['Right-click', 'Menu for a node, panel, relationship or the canvas'],
+  ['Ctrl/Cmd+L, or drag the dot', 'Add a relationship'],
+  ['Shift/Cmd+click, Shift+drag', 'Pick several nodes'],
+  ['Ctrl/Cmd+G', 'Group picked nodes in a panel'],
+  ['Double-click empty space', 'Add a standalone node'],
   ['Drag / Alt+drag', 'Move / merge'],
   ['Ctrl/Cmd+Z, +Shift+Z, Ctrl+Y', 'Undo / redo'],
   ['Ctrl/Cmd+0, Ctrl/Cmd+= / −', 'Fit, zoom'],
@@ -56,6 +61,10 @@ export function keyAction(event: KeyInput, left = false): string | undefined {
     if (shiftKey && letter === 'm') return 'menu'
     if (shiftKey && letter === 'x') return 'check'
     if (!shiftKey && letter === 't') return 'note'
+    if (!shiftKey && letter === 'b') return 'bold'
+    if (!shiftKey && letter === 'i') return 'italic'
+    if (!shiftKey && letter === 'l') return 'link'
+    if (!shiftKey && letter === 'g') return 'group'
     if (!shiftKey && letter === 'f') return 'search'
     if (!shiftKey && key === '.') return 'menu'
     if (digit === '0' && !shiftKey) return 'fit'
@@ -117,5 +126,57 @@ export type DropMode = 'before' | 'child' | 'after' | 'merge'
 /** What dropping does: `at` is the pointer's height within the target, 0 to 1. */
 export function dropMode(at: number, alt: boolean, centre: boolean): DropMode {
   if (alt) return 'merge'
-  return centre ? 'child' : at < 0.28 ? 'before' : at > 0.72 ? 'after' : 'child'
+  return centre ? 'child' : at < 0.33 ? 'before' : at > 0.67 ? 'after' : 'child'
+}
+
+/** A node that can be dropped on or beside, in map coordinates. */
+export interface DropBox {
+  id: string
+  parent: string | null
+  side: number
+  x: number
+  y: number
+  w: number
+  h: number
+  /** Whether what is dragged may become its sibling; the centre takes children only. */
+  sibling: boolean
+}
+
+/** How far above the first or below the last sibling still counts, and how far beside the column. */
+const EDGE = 16
+const BESIDE = 24
+
+/** Where a drop at `x, y` goes: on a node, or else into the space between two siblings. */
+export function dropTarget(boxes: DropBox[], x: number, y: number, alt: boolean): { id: string; position: DropMode } | null {
+  const on = boxes.find((b) => x >= b.x - 2 && x <= b.x + b.w + 2 && y >= b.y - 1 && y <= b.y + b.h + 1)
+  if (on) return { id: on.id, position: dropMode((y - on.y) / on.h, alt, !on.sibling) }
+  if (alt) return null
+  const families = new Map<string, DropBox[]>()
+  for (const box of boxes) {
+    if (!box.sibling) continue
+    const key = `${box.parent}|${box.side}`
+    families.set(key, [...(families.get(key) ?? []), box])
+  }
+  let best: { id: string; position: DropMode } | null = null
+  let nearest = Infinity
+  for (const family of families.values()) {
+    family.sort((a, b) => a.y - b.y)
+    for (let i = 0; i <= family.length; i++) {
+      const above = family[i - 1]
+      const below = family[i]
+      const top = above ? above.y + above.h : below!.y - EDGE
+      const bottom = below ? below.y : above!.y + above!.h + EDGE
+      if (y < top || y > bottom) continue
+      const near = [above, below].filter((b) => !!b)
+      const left = Math.min(...near.map((b) => b.x))
+      const right = Math.max(...near.map((b) => b.x + b.w))
+      const beside = Math.max(0, left - x, x - right)
+      if (beside > BESIDE) continue
+      const off = beside + Math.min(y - top, bottom - y)
+      if (off >= nearest) continue
+      nearest = off
+      best = above && (!below || y - top < bottom - y) ? { id: above.id, position: 'after' } : { id: below!.id, position: 'before' }
+    }
+  }
+  return best
 }

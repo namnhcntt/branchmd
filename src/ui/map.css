@@ -9,8 +9,9 @@
 .node.root .content, .node.root .content a { color: var(--map-root-fg, var(--orca-foreground, #111)); }
 .node.selected .hit { fill: color-mix(in srgb, var(--orca-ring, #3b82f6) 18%, transparent); stroke: var(--orca-ring, #3b82f6); stroke-width: 1.5px; }
 .node.drop-child .hit { stroke: var(--orca-primary, #2563eb); stroke-width: 2.5px; stroke-dasharray: 5 3; }
-.node.drop-before .hit { stroke: var(--orca-primary, #2563eb); stroke-width: 3px; stroke-dasharray: 40 1000; }
-.node.drop-after .hit { fill: color-mix(in srgb, var(--orca-primary, #2563eb) 30%, transparent); }
+.insert-mark { pointer-events: none; }
+.insert-mark line { stroke: var(--orca-primary, #2563eb); stroke-width: 3px; stroke-linecap: round; }
+.insert-mark circle { fill: var(--orca-background, #fff); stroke: var(--orca-primary, #2563eb); stroke-width: 2.5px; }
 .node.drop-merge .hit { fill: color-mix(in srgb, #f59e0b 35%, transparent); stroke: #f59e0b; stroke-width: 3px; }
 .measure { position: absolute; visibility: hidden; left: 0; top: 0; width: 5000px; pointer-events: none; }
 .content { display: inline-block; box-sizing: border-box; max-width: var(--max-width, 320px); padding: 2px 8px 3px; font: 14px/1.45 var(--orca-font-sans, system-ui, sans-serif); color: var(--orca-foreground, #111); overflow-wrap: break-word; }
@@ -18,6 +19,9 @@ foreignObject .content { display: block; width: 100%; max-width: none; }
 .node.left .content { text-align: right; }
 .content.is-root { font-size: 18px; font-weight: 600; padding: 6px 12px; }
 .content p { margin: 0; }
+.content .label.size-sm { font-size: 0.82em; }
+.content .label.size-lg { font-size: 1.3em; }
+.content .label.size-xl { font-size: 1.7em; }
 .content a { color: var(--orca-primary, #2563eb); text-decoration: underline; cursor: pointer; }
 .content code { font: 12px/1.4 var(--orca-font-mono, ui-monospace, monospace); background: var(--orca-muted, #f2f2f2); border-radius: 4px; padding: 0 3px; }
 .content pre { margin: 0; text-align: left; white-space: pre-wrap; }
@@ -65,7 +69,41 @@ foreignObject .content { display: block; width: 100%; max-width: none; }
 .fold:hover { r: 7px; }
 .ghost { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .hit, .fold { transition: none; } }
+.mindmap.moving .hit, .mindmap.moving .fold { transition: none; }
 .node.match .hit { fill: color-mix(in srgb, #f59e0b 28%, var(--map-node-bg, transparent)); }
 .node.match-active .hit { stroke: #f59e0b; stroke-width: 3px; }
 .node.root.match .hit { fill: var(--map-root-bg, color-mix(in srgb, #f59e0b 28%, var(--orca-card, #fff))); stroke: #f59e0b; stroke-width: 3px; }
 .node.root.match-active .hit { stroke-width: 5px; }
+
+.node.floating .hit { fill: var(--map-node-bg, var(--orca-card, #fff)); stroke: var(--orca-muted-foreground, #999); stroke-width: 1.2px; stroke-dasharray: 4 3; }
+.node.floating.selected .hit { stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; stroke-dasharray: none; }
+.node.marked .hit { fill: color-mix(in srgb, var(--orca-ring, #3b82f6) 14%, transparent); stroke: var(--orca-ring, #3b82f6); stroke-width: 1.5px; stroke-dasharray: 5 3; }
+.node.drop-link .hit { stroke: var(--orca-ring, #3b82f6); stroke-width: 3px; stroke-dasharray: none; }
+.panel { --tint: #6b7a90; cursor: pointer; }
+.panel rect { fill: color-mix(in srgb, var(--tint) 11%, transparent); stroke: color-mix(in srgb, var(--tint) 55%, transparent); stroke-width: 1.3px; }
+.panel.selected rect, .panel.drop-link rect { stroke: var(--orca-ring, #3b82f6); stroke-width: 2.5px; }
+.panel-title { font: 600 12px system-ui, sans-serif; fill: color-mix(in srgb, var(--tint) 70%, var(--orca-foreground, #111)); }
+.relation { --tint: var(--orca-muted-foreground, #7a7f89); cursor: pointer; }
+.relation-line { fill: none; stroke: var(--tint); stroke-width: 1.8px; }
+.relation.dashed .relation-line { stroke-dasharray: 6 5; }
+.relation-arrow { fill: var(--tint); stroke: none; }
+.relation-hit { fill: none; stroke: transparent; stroke-width: 16px; pointer-events: stroke; vector-effect: non-scaling-stroke; }
+.relation-halo { fill: none; stroke: var(--orca-ring, #3b82f6); stroke-width: 8px; stroke-linecap: round; opacity: 0; pointer-events: none; }
+.relation.hover .relation-halo { opacity: 0.16; }
+.relation.selected .relation-halo { opacity: 0.3; }
+.relation-anchor { fill: var(--orca-background, #fff); stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; pointer-events: none; }
+.fold-hit, .handle-hit { fill: transparent; stroke: transparent; stroke-width: 30px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.handle-hit { cursor: crosshair; }
+.fold-hit { cursor: pointer; }
+@media (any-pointer: coarse) {
+  .fold-hit, .handle-hit { pointer-events: all; }
+  .relation-hit { stroke-width: 32px; }
+}
+.relation.selected .relation-line { stroke: var(--orca-ring, #3b82f6); stroke-width: 2.8px; }
+.relation.selected .relation-arrow { fill: var(--orca-ring, #3b82f6); }
+.pill { fill: var(--orca-background, #fff); stroke: var(--tint); stroke-width: 1px; }
+.relation.selected .pill { stroke: var(--orca-ring, #3b82f6); stroke-width: 2.5px; }
+.pill.empty { fill: color-mix(in srgb, var(--orca-ring, #3b82f6) 22%, var(--orca-background, #fff)); }
+.pill-text { font: 12px system-ui, sans-serif; fill: var(--orca-foreground, #111); text-anchor: middle; }
+.handle { fill: var(--orca-background, #fff); stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; cursor: crosshair; }
+.preview { fill: none; stroke: var(--orca-ring, #3b82f6); stroke-width: 2px; stroke-dasharray: 5 4; pointer-events: none; }
